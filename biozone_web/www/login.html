@@ -78,10 +78,10 @@
 </div>
 </div>
 <div class="space-y-xs">
-<label class="font-label-md text-label-md text-on-surface" for="signup-phone">رقم الهاتف</label>
+<label class="font-label-md text-label-md text-on-surface" for="signup-phone">رقم الموبايل <span class="text-error">*</span></label>
 <div class="relative">
 <span class="material-symbols-outlined absolute right-md top-1/2 -translate-y-1/2 text-on-surface-variant">phone</span>
-<input class="w-full pl-md pr-[48px] py-[12px] bg-surface border border-outline-variant focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-colors font-body-md text-body-md text-on-surface rounded-xl" dir="ltr" id="signup-phone" placeholder="01X XXXX XXXX" type="tel">
+<input class="w-full pl-md pr-[48px] py-[12px] bg-surface border border-outline-variant focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-colors font-body-md text-body-md text-on-surface rounded-xl" dir="ltr" id="signup-phone" placeholder="010 1234 5678" type="tel" inputmode="tel" autocomplete="tel" aria-required="true">
 </div>
 </div>
 <div class="space-y-xs">
@@ -265,6 +265,21 @@
         const LOGIN_CREDENTIALS_MESSAGE = 'البريد الإلكتروني أو كلمة المرور غير صحيحة';
         const NETWORK_MESSAGE = 'تعذر الاتصال بالخدمة. تحقق من اتصالك بالإنترنت ثم حاول مجددًا.';
         const SERVICE_BUSY_MESSAGE = 'الخدمة مشغولة مؤقتًا، يرجى المحاولة بعد لحظات.';
+        const MOBILE_INVALID_MESSAGE = 'يرجى إدخال رقم موبايل مصري صحيح (11 رقمًا يبدأ بـ 010 أو 011 أو 012 أو 015).';
+
+        function normalizeEgyptMobile(value) {
+            if (typeof value !== 'string') return '';
+            const arabicMap = {'٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9','۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9'};
+            let s = value.replace(/[٠-٩۰-۹]/g, (ch) => arabicMap[ch] || ch).trim();
+            s = s.replace(/[\s\-\.\(\)]+/g, '');
+            if (s.startsWith('+')) s = s.slice(1);
+            if (s.startsWith('0020')) {
+                s = '0' + s.slice(4);
+            } else if (s.startsWith('20') && s.length === 12) {
+                s = '0' + s.slice(2);
+            }
+            return /^01[0125]\d{8}$/.test(s) ? s : '';
+        }
 
         function retryAfterText(value) {
             const seconds = Number(value);
@@ -286,6 +301,9 @@
             const wait = retryAfterText(message.retry_after);
 
             if (!status) return NETWORK_MESSAGE;
+            if (status === 422 && code === 'MOBILE_INVALID') {
+                return MOBILE_INVALID_MESSAGE;
+            }
             if (status === 429) {
                 if (code === 'LOGIN_BUSY') {
                     return 'الخدمة مشغولة مؤقتًا' + (wait ? '، حاول مجددًا بعد ' + wait : '، حاول بعد لحظات');
@@ -383,6 +401,12 @@
                 emailEl.focus();
                 return;
             }
+            const normalizedPhone = normalizeEgyptMobile(phone);
+            if (!normalizedPhone) {
+                showError('signup-error', MOBILE_INVALID_MESSAGE);
+                phoneEl.focus();
+                return;
+            }
             if (!pwd) {
                 showError('signup-error', 'يرجى إدخال كلمة المرور.');
                 pwdEl.focus();
@@ -400,16 +424,16 @@
                 const result = await callApi('biozone_sign_up', {
                     email: email,
                     full_name: fullName,
-                    phone: phone,
+                    phone: normalizedPhone,
                     pwd: pwd
                 });
                 window.location.href = postLoginTarget(email, result.home_page);
             } catch (err) {
                 signupBtn.disabled = false;
-                // Never surface "email already registered": the API text is
+                // Never surface "email/mobile already registered": the API text is
                 // not rendered and the fallback stays non-enumerating.
                 showError('signup-error', authFailureMessage(err)
-                    || 'تعذر إنشاء الحساب بهذه البيانات. تحقق من صحة البريد وكلمة المرور، أو سجّل الدخول إذا كان لديك حساب بالفعل.');
+                    || 'تعذر إنشاء الحساب بهذه البيانات. تحقق من صحة البريد ورقم الموبايل وكلمة المرور، أو سجّل الدخول إذا كان لديك حساب بالفعل.');
             }
         });
     </script>

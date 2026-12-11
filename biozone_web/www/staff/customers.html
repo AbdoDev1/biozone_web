@@ -75,9 +75,9 @@
 <form class="flex flex-col lg:flex-row items-stretch lg:items-center gap-3" method="get" action="/staff/customers">
 <input name="st" type="hidden" value="{{ st|e }}">
 <div class="relative flex-1">
-<label class="sr-only" for="customer-search-input">بحث بالاسم أو كود العميل</label>
+<label class="sr-only" for="customer-search-input">بحث بالاسم أو كود العميل أو رقم الموبايل</label>
 <span class="material-symbols-outlined absolute right-3.5 top-1/2 -translate-y-1/2 text-navy-text/40 pointer-events-none text-xl">search</span>
-<input class="w-full pl-4 pr-11 py-2.5 bg-surface text-navy-text text-sm rounded-xl border border-surface-container focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all placeholder:text-navy-text/40 font-medium" id="customer-search-input" name="q" placeholder="بحث بالاسم أو كود العميل..." type="search" value="{{ search_term or '' }}">
+<input class="w-full pl-4 pr-11 py-2.5 bg-surface text-navy-text text-sm rounded-xl border border-surface-container focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all placeholder:text-navy-text/40 font-medium" id="customer-search-input" name="q" placeholder="بحث بالاسم أو الكود أو رقم الموبايل..." type="search" value="{{ search_term or '' }}">
 </div>
 <button type="button" class="bz-scan-chip" data-bz-scan data-bz-scan-target="#customer-search-input" aria-label="مسح باركود أو QR" title="مسح باركود أو QR"><span aria-hidden="true" class="material-symbols-outlined">barcode_scanner</span></button>
 <div class="flex items-center gap-2 bg-surface px-3 py-1.5 rounded-xl border border-surface-container shrink-0">
@@ -150,6 +150,7 @@
 <button type="button" onclick='openCustomerDrawer({{ c.name|tojson }})' class="text-right group-hover:text-primary transition-colors focus:outline-none focus:underline">
 <p class="font-bold text-navy-text text-sm leading-snug group-hover:text-primary"><a href="/staff/customers/{{ c.name | urlencode }}" onclick="event.stopPropagation()">{{ c.customer_name|e }}</a></p>
 <p class="text-xs font-mono text-navy-text/40 mt-1">{{ c.name|e }}</p>
+{% if c.phone %}<p class="text-xs font-mono text-navy-text/60 mt-0.5" style="direction: ltr; unicode-bidi: embed;">{{ c.phone|e }}</p>{% endif %}
 </button>
 <button type="button" onclick='openCustomerDrawer({{ c.name|tojson }})' class="text-navy-text/40 hover:text-primary p-1 rounded-lg hover:bg-surface-subtle transition-colors shrink-0" aria-label="عرض تفاصيل العميل">
 <span class="material-symbols-outlined text-lg">info</span>
@@ -708,7 +709,11 @@
     const badge = document.getElementById('drawer-customer-badge');
     badge.textContent = c.customer_group || '';
     document.getElementById('drawer-customer-code').textContent = c.name || '';
-    document.getElementById('drawer-customer-sub').textContent = (c.email ? c.email + ' — ' : '') + 'منذ ' + (c.created_display || '');
+    const subParts = [];
+    if (c.phone) subParts.push(c.phone);
+    if (c.email) subParts.push(c.email);
+    subParts.push('منذ ' + (c.created_display || ''));
+    document.getElementById('drawer-customer-sub').textContent = subParts.join(' — ');
     document.getElementById('drawer-invoices-count').textContent = c.invoice_count + ' فواتير';
     document.getElementById('drawer-total-sales').textContent = c.billed_display || '';
     document.getElementById('drawer-total-paid').textContent = c.paid_display || '';

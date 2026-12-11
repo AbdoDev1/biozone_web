@@ -1,7 +1,10 @@
 import datetime
+import re
 from decimal import Decimal
 
 import frappe
+
+from biozone_web.services.signup import _ARABIC_DIGITS, normalize_egypt_mobile
 
 from biozone_web.utils import (
 	customer_has_category_assigned_field,
@@ -67,6 +70,7 @@ def get_context(context):
 
 	names = [r.name for r in rows]
 	emails = _portal_emails(names)
+	phones = _portal_phones(emails)
 	stats = _invoice_stats(names)
 	recents = _recent_invoices(names)
 	changes = _last_category_changes(names)
@@ -86,6 +90,7 @@ def get_context(context):
 				"reviewed": True if not has_review_field else bool(r.get("category_assigned_by_staff")),
 				"last_change": changes.get(r.name) or {},
 				"email": emails.get(r.name, ""),
+				"phone": phones.get(r.name, ""),
 				"created_display": frappe.utils.format_datetime(r.creation, "dd MMM yyyy"),
 				"invoice_count": int(st.get("invoice_count") or 0),
 				"billed_total": billed,
@@ -170,6 +175,38 @@ def _build_filters(search_term, selected_group="all"):
 			)
 			if r.parent
 		)
+		# البحث برقم الموبايل (User.mobile_no / User.phone) -> Portal User -> Customer
+		phone_terms = {search_term}
+		normalized_q = normalize_egypt_mobile(search_term)
+		if normalized_q:
+			phone_terms.add(normalized_q)
+		else:
+			digits_q = re.sub(r"[\s\-\.\(\)]+", "", search_term.translate(_ARABIC_DIGITS))
+			if digits_q and digits_q != search_term:
+				phone_terms.add(digits_q)
+		matched_users = set()
+		for term in phone_terms:
+			for ufield in ("mobile_no", "phone"):
+				matched_users.update(
+					r.name
+					for r in frappe.get_all(
+						"User",
+						filters={ufield: ["like", f"%{term}%"]},
+						fields=["name"],
+						limit_page_length=100,
+					)
+				)
+		if matched_users:
+			matched.update(
+				r.parent
+				for r in frappe.get_all(
+					"Portal User",
+					filters={"parenttype": "Customer", "user": ["in", sorted(matched_users)]},
+					fields=["parent"],
+					limit_page_length=100,
+				)
+				if r.parent
+			)
 		filters["name"] = ["in", sorted(matched)] if matched else ["in", ["__no_match__"]]
 	return filters
 
@@ -270,6 +307,25 @@ def _portal_emails(names):
 		if r.parent and r.user and r.parent not in emails:
 			emails[r.parent] = r.user
 	return emails
+
+
+def _portal_phones(emails):
+	"""رقم الموبايل لكل عميل من User.mobile_no (واحتياطيًا User.phone للقدامى) — استعلام واحد للصفحة."""
+	user_names = sorted({u for u in emails.values() if u})
+	if not user_names:
+		return {}
+	rows = frappe.get_all(
+		"User",
+		filters={"name": ["in", user_names]},
+		fields=["name", "mobile_no", "phone"],
+		limit_page_length=len(user_names),
+	)
+	by_user = {}
+	for r in rows:
+		val = (r.get("mobile_no") or r.get("phone") or "").strip()
+		if val:
+			by_user[r.name] = val
+	return {cust: by_user[u] for cust, u in emails.items() if u in by_user}
 
 
 def _invoice_stats(names):

@@ -187,20 +187,40 @@ def staff_login(usr=None, pwd=None):
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 @rate_limited("biozone_sign_up")
-def biozone_sign_up(email: str, full_name: str, phone: str, pwd: str):
-	email = email.strip().lower()
+def biozone_sign_up(email: str, full_name: str, phone: str = "", pwd: str = ""):
+	email = (email or "").strip().lower()
+	full_name = (full_name or "").strip()
 
 	if not email or not full_name or not pwd:
 		frappe.throw(_("من فضلك أكمل كل الحقول المطلوبة"))
 
+	from biozone_web.services.signup import (
+		DUPLICATE_MOBILE_MESSAGE,
+		MOBILE_INVALID_CODE,
+		MOBILE_INVALID_MESSAGE,
+		create_signup_with_retry,
+		mobile_exists,
+		normalize_egypt_mobile,
+	)
+
+	mobile_no = normalize_egypt_mobile(phone)
+	if not mobile_no:
+		frappe.local.response["http_status_code"] = 422
+		return {
+			"ok": False,
+			"error": MOBILE_INVALID_MESSAGE,
+			"error_code": MOBILE_INVALID_CODE,
+		}
+
 	if frappe.db.exists("User", email):
 		frappe.throw(_("هذا البريد الإلكتروني مسجل بالفعل"))
 
+	if mobile_exists(mobile_no):
+		frappe.throw(DUPLICATE_MOBILE_MESSAGE)
+
 	# Slice 1a: the atomic unit (User + role + Customer) and its deadlock
 	# retry live in biozone_web.services.signup — no new logic here.
-	from biozone_web.services.signup import create_signup_with_retry
-
-	failure = create_signup_with_retry(email, full_name, phone, pwd)
+	failure = create_signup_with_retry(email, full_name, mobile_no, pwd)
 	if failure:
 		return failure
 

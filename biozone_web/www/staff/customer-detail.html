@@ -63,6 +63,7 @@
 </div>
 <p class="text-xs font-mono text-navy-text/50 mt-1">{{ customer_code|e }}</p>
 <p class="text-xs text-navy-text/50 mt-1">{{ email + ' — ' if email else '' }}منذ {{ created_display|e }}</p>
+<p class="text-xs text-navy-text/60 mt-1">الموبايل: {% if customer_phone %}<span class="font-mono text-navy-text" style="direction: ltr; unicode-bidi: embed;">{{ customer_phone|e }}</span>{% else %}<span class="text-navy-text/40">—</span>{% endif %}</p>
 </section>
 
 <!-- عنوان الشحن -->

@@ -44,8 +44,13 @@ def get_context(context):
 
 	context.customer_name = customer_name
 	context.email = email
+	user_contact = (
+		frappe.db.get_value("User", frappe.session.user, ["mobile_no", "phone"], as_dict=True)
+		or {}
+	)
 	context.phone_display = (
-		frappe.db.get_value("User", frappe.session.user, "phone") or PHONE_EMPTY_DISPLAY
+		(user_contact.get("mobile_no") or user_contact.get("phone") or "").strip()
+		or PHONE_EMPTY_DISPLAY
 	)
 	# عنوان الشحن الوحيد (قراءة فقط — الكتابة للستاف حصرًا): مختصر
 	# بلا محافظة/مدينة/دولة، والهاتف سطر منفصل. بلا عنوان يبقى المحايد.

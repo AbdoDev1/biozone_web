@@ -48,6 +48,14 @@ def get_context(context):
 	context.email = frappe.db.get_value(
 		"Portal User", {"parenttype": "Customer", "parent": doc.name}, "user"
 	) or ""
+	customer_phone = ""
+	if context.email:
+		user_contact = (
+			frappe.db.get_value("User", context.email, ["mobile_no", "phone"], as_dict=True)
+			or {}
+		)
+		customer_phone = (user_contact.get("mobile_no") or user_contact.get("phone") or "").strip()
+	context.customer_phone = customer_phone
 	context.created_display = frappe.utils.format_datetime(doc.creation, "dd MMM yyyy")
 	context.invoices = _all_invoices(doc.name)
 
