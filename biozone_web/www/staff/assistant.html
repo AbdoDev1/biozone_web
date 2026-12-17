@@ -29,6 +29,17 @@
   .chat-note { margin-top: 12px; font-size: 12px; color: #8a97a8; }
   .settings-link { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 1px solid #cfd8e6; border-radius: 10px; background: #fff; color: #1b3a63; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; }
   .settings-link:hover { color: #0b5cff; border-color: #0b5cff; background: #f5f8ff; }
+  .qty-mode-bar { display: flex; gap: 8px; width: 100%; }
+  .qty-mode-bar .mode-btn { flex: 1; height: 40px; border: 1px solid #e6e9f2; border-radius: 12px; background: #fff; color: #475569; font-size: 14px; font-weight: 700; font-family: inherit; cursor: pointer; }
+  .qty-mode-bar .mode-btn.active { background: #0b5cff; border-color: #0b5cff; color: #fff; }
+  .qty-mode-bar .mode-btn.reset-mode.active { background: #b42318; border-color: #b42318; color: #fff; }
+  .qty-mode-bar .mode-btn:disabled { opacity: .5; cursor: default; }
+  .reset-warning { width: 100%; background: #fef3f2; border: 1px solid #fecdca; border-radius: 10px; padding: 8px 10px; color: #b42318; font-size: 12px; font-weight: 700; line-height: 1.6; }
+  .confirm-panel { border-top: 1px solid #e6e9f2; padding: 12px; display: flex; flex-direction: column; gap: 8px; background: #fff7f6; }
+  .confirm-panel label { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; font-weight: 700; color: #7a271a; cursor: pointer; }
+  .confirm-panel input[type=checkbox] { margin-top: 3px; width: 16px; height: 16px; accent-color: #b42318; }
+  .confirm-btn { height: 40px; border: none; border-radius: 12px; background: #b42318; color: #fff; font-size: 14px; font-weight: 700; font-family: inherit; cursor: pointer; }
+  .confirm-btn:disabled { opacity: .5; cursor: default; }
 </style>
 </head>
 <body>
@@ -61,7 +72,12 @@
       <span id="progress-text"></span>
     </div>
 
-    <div class="chat-composer" style="justify-content:center">
+    <div id="import-composer" class="chat-composer" style="flex-direction:column;align-items:stretch;gap:10px">
+      <div class="qty-mode-bar" id="assistant-qty-mode">
+        <button type="button" class="mode-btn active" data-qty-mode="Add">إضافة للمخزون</button>
+        <button type="button" class="mode-btn reset-mode" data-qty-mode="Reset">تصفير وبدء بكميات الشيت</button>
+      </div>
+      <div id="assistant-reset-warning" class="reset-warning" style="display:none">وضع التصفير: كميات الشيت تصبح الرصيد النهائي للأصناف المذكورة في المخزن. الخلايا الفارغة تترك الرصيد الحالي، والأصناف غير المذكورة لا تتغير، والكمية 0 تعني تصفير رصيد الصنف. سيُعرض ملخص ويُطلب تأكيد قبل أي تغيير.</div>
       <input id="file-input" type="file" accept=".xlsx,.xls,.csv" style="display:none">
       <button id="file-btn" class="send-btn" type="button" title="رفع شيت" style="width:100%;max-width:320px;display:flex;align-items:center;justify-content:center;gap:8px">
         <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 11.05 12.3 20.2a5.5 5.5 0 0 1-7.8-7.8l9.2-9.15a3.7 3.7 0 0 1 5.2 5.2l-9.2 9.15a1.85 1.85 0 0 1-2.6-2.6l8.5-8.5"/></svg>
@@ -69,6 +85,13 @@
       </button>
       <input id="message-input" type="hidden">
       <button id="send-btn" type="button" style="display:none">إرسال</button>
+    </div>
+
+    <div id="assistant-confirm-panel" class="confirm-panel" style="display:none">
+      <div id="assistant-confirm-info" style="font-size:13px;font-weight:700;color:#7a271a;line-height:1.6"></div>
+      <label><input type="checkbox" id="assistant-confirm-check"><span>أتأكد أن كميات الشيت ستصبح الرصيد النهائي للأصناف المذكورة في المخزن</span></label>
+      <label id="assistant-rerun-label" style="display:none"><input type="checkbox" id="assistant-rerun-check"><span>أتفهم أن هذا الملف استُورد من قبل — إعادة التشغيل ستستبدل الكميات مرة أخرى</span></label>
+      <button id="assistant-confirm-btn" class="confirm-btn" type="button" disabled>تأكيد تنفيذ التصفير</button>
     </div>
   </div>
 
@@ -96,6 +119,8 @@
   var sessionId = sessionStorage.getItem('biozone_assistant_session') || '';
   var newChatBtn = document.getElementById('new-chat-btn');
   var lastStage = '';
+  var assistantQtyMode = 'Add';
+  var resetPreviewShownRun = null;
   function genSessionId() { return 'ses_' + Math.random().toString(36).substr(2,12) + Date.now().toString(36); }
   if (!sessionId) { sessionId = genSessionId(); sessionStorage.setItem('biozone_assistant_session', sessionId); }
   // استعادة المحادثة المحفوظة لنفس الجلسة
@@ -168,6 +193,9 @@
     fileBtn.disabled = value;
     fileBtn.style.opacity = value ? '0.6' : '1';
     fileBtn.style.cursor = value ? 'not-allowed' : 'pointer';
+    document.querySelectorAll('#assistant-qty-mode .mode-btn').forEach(function (b) {
+      b.disabled = value;
+    });
   }
 
   var progressBar = document.getElementById('progress-bar');
@@ -249,8 +277,80 @@
     txt = (txt||'').toLowerCase();
     return txt.indexOf('حصة') !== -1 || txt.indexOf('limit') !== -1 || txt.indexOf('free') !== -1 || txt.indexOf('موضيل') !== -1;
   }
+  function setAssistantQtyMode(mode) {
+    if (busy && mode !== assistantQtyMode) {
+      showError('انتظر حتى ينتهي العمل الحالي');
+      return;
+    }
+    assistantQtyMode = mode === 'Reset' ? 'Reset' : 'Add';
+    document.querySelectorAll('#assistant-qty-mode .mode-btn').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-qty-mode') === assistantQtyMode);
+    });
+    var warn = document.getElementById('assistant-reset-warning');
+    if (warn) warn.style.display = assistantQtyMode === 'Reset' ? 'block' : 'none';
+  }
+  function hideAssistantConfirm() {
+    var panel = document.getElementById('assistant-confirm-panel');
+    if (panel) panel.style.display = 'none';
+    var check = document.getElementById('assistant-confirm-check');
+    if (check) check.checked = false;
+    var rerun = document.getElementById('assistant-rerun-check');
+    if (rerun) rerun.checked = false;
+    var btn = document.getElementById('assistant-confirm-btn');
+    if (btn) btn.disabled = true;
+  }
+  function showAssistantResetPreview(st) {
+    if (resetPreviewShownRun === runName) return;
+    resetPreviewShownRun = runName;
+    var lines = [
+      '🧾 معاينة وضع التصفير',
+      '• الصفوف: ' + (st.total_rows || 0),
+      '• للإنشاء: ' + (st.to_create || 0),
+      '• للتحديث: ' + (st.to_update || 0),
+      '• فاشلة: ' + (st.failed || 0),
+      '• الوضع: تصفير وبدء بكميات الشيت',
+      'لن يتغير المخزون قبل التأكيد.'
+    ];
+    if (st.warnings) lines.push('ملاحظات: ' + st.warnings);
+    var msg = lines.join('\n');
+    bubble('bot', msg);
+    history.push({role:'assistant', content: msg}); saveHistory();
+    var prior = st.prior_runs || [];
+    var rerunLabel = document.getElementById('assistant-rerun-label');
+    if (rerunLabel) rerunLabel.style.display = prior.length ? 'flex' : 'none';
+    var info = document.getElementById('assistant-confirm-info');
+    if (info) {
+      info.textContent = prior.length
+        ? 'هذا الملف سُجّل كتشغيل مكتمل من قبل (' + prior[0].name + '). راجع الملخص ثم أكّد التصفير.'
+        : 'راجع الملخص ثم أكّد التصفير. لن يتغير المخزون قبل التأكيد.';
+    }
+    var check = document.getElementById('assistant-confirm-check');
+    if (check) check.checked = false;
+    var rerun = document.getElementById('assistant-rerun-check');
+    if (rerun) rerun.checked = false;
+    var btn = document.getElementById('assistant-confirm-btn');
+    if (btn) btn.disabled = true;
+    var panel = document.getElementById('assistant-confirm-panel');
+    if (panel) panel.style.display = 'flex';
+    scroll.scrollTop = scroll.scrollHeight;
+  }
+  function syncAssistantConfirmBtn() {
+    var check = document.getElementById('assistant-confirm-check');
+    var rerunLabel = document.getElementById('assistant-rerun-label');
+    var rerun = document.getElementById('assistant-rerun-check');
+    var needRerun = rerunLabel && rerunLabel.style.display !== 'none' && !(rerun && rerun.checked);
+    var btn = document.getElementById('assistant-confirm-btn');
+    if (btn) btn.disabled = !(check && check.checked) || needRerun;
+  }
   function renderStatus(st) {
     if (!st) return;
+    if (st.status === 'Preview' && (st.qty_mode || 'Add') === 'Reset') {
+      stopPolling();
+      setProgress('', 0);
+      showAssistantResetPreview(st);
+      return;
+    }
+    if (st.status !== 'Preview') hideAssistantConfirm();
     if (st.done) {
       stopPolling();
       localStorage.removeItem('biozone_assistant_runName');
@@ -275,10 +375,11 @@
       setProgress('اكتملت العملية ✓', 100);
       setTimeout(function(){ setProgress('', 0); }, 4000);
       var doneMsg = '✅ انتهت العملية بنجاح\n'
-        + '• صفوف الشيت: ' + (st.total || ((st.to_create||0)+(st.to_update||0))) + '\n'
+        + '• صفوف الشيت: ' + (st.total_rows || st.total || ((st.to_create||0)+(st.to_update||0))) + '\n'
         + '• جديد: ' + (st.created||0) + '\n'
         + '• محدّث: ' + (st.updated||0) + '\n'
         + '• فشل: ' + (st.failed||0) + '\n'
+        + '• الوضع: ' + ((st.qty_mode || 'Add') === 'Reset' ? 'تصفير وبدء بكميات الشيت' : 'إضافة للمخزون') + '\n'
         + '• الحالة: ' + (st.status === 'Partial' ? 'اكتمل جزئياً' : 'مكتمل') + '\n'
         + 'تقرير المخزون: /staff/stock';
       if (st.warnings) doneMsg += '\nملاحظات: ' + st.warnings;
@@ -358,6 +459,9 @@
     showError('');
     var form = new FormData();
     form.append('file', file);
+    form.append('qty_mode', assistantQtyMode);
+    hideAssistantConfirm();
+    resetPreviewShownRun = null;
     post('biozone_web.api.staff_assistant_upload', form, true).then(function (res) {
       if (!res || res.ok === false) {
         if (res && res.need_rerun_confirm) {
@@ -374,10 +478,15 @@
       runName = res.run_name;
       localStorage.setItem('biozone_assistant_runName', runName);
       lastStage = '';
-      bubble('user', '📎 ' + file.name);
-      history.push({role:'user', content:'📎 ' + file.name}); saveHistory();
-      bubble('bot', 'تم الرفع — بدأ الوكيل في التجهيز…');
-      history.push({role:'assistant', content:'تم الرفع — بدأ الوكيل في التجهيز…'}); saveHistory();
+      var uploadLabel = '📎 ' + file.name + (assistantQtyMode === 'Reset' ? ' — وضع التصفير' : '');
+      bubble('user', uploadLabel);
+      history.push({role:'user', content:uploadLabel}); saveHistory();
+      bubble('bot', assistantQtyMode === 'Reset'
+        ? 'تم الرفع — بدأ الوكيل في التجهيز، وسيُعرض ملخص للتأكيد قبل تنفيذ التصفير…'
+        : 'تم الرفع — بدأ الوكيل في التجهيز…');
+      history.push({role:'assistant', content: assistantQtyMode === 'Reset'
+        ? 'تم الرفع — بدأ الوكيل في التجهيز، وسيُعرض ملخص للتأكيد قبل تنفيذ التصفير…'
+        : 'تم الرفع — بدأ الوكيل في التجهيز…'}); saveHistory();
       startPolling();
     }).catch(function (err) {
       showError(err.message || 'تعذر رفع الشيت');
@@ -402,6 +511,57 @@
     var file = fileInput.files && fileInput.files[0];
     fileInput.value = '';
     upload(file);
+  });
+
+  document.querySelectorAll('#assistant-qty-mode .mode-btn').forEach(function (b) {
+    b.addEventListener('click', function () {
+      setAssistantQtyMode(b.getAttribute('data-qty-mode'));
+    });
+  });
+  document.getElementById('assistant-confirm-check').addEventListener('change', syncAssistantConfirmBtn);
+  document.getElementById('assistant-rerun-check').addEventListener('change', syncAssistantConfirmBtn);
+  document.getElementById('assistant-confirm-btn').addEventListener('click', function () {
+    if (!runName) return;
+    var check = document.getElementById('assistant-confirm-check');
+    var rerunLabel = document.getElementById('assistant-rerun-label');
+    var rerunCheck = document.getElementById('assistant-rerun-check');
+    var rerunNeeded = rerunLabel && rerunLabel.style.display !== 'none';
+    if (!check || !check.checked) {
+      showError('أكّد أولًا أن كميات الشيت ستصبح الرصيد النهائي');
+      return;
+    }
+    if (rerunNeeded && !(rerunCheck && rerunCheck.checked)) {
+      showError('أكّد أن هذا الملف استُورد من قبل');
+      return;
+    }
+    var btn = document.getElementById('assistant-confirm-btn');
+    btn.disabled = true;
+    showError('');
+    post('biozone_web.import_export.staff_confirm_import', {
+      run_name: runName,
+      confirm_reset: 1,
+      confirm_rerun: rerunNeeded && rerunCheck && rerunCheck.checked ? 1 : 0
+    }).then(function (res) {
+      if (!res || res.ok === false) {
+        if (res && res.need_rerun_confirm) {
+          if (rerunLabel) rerunLabel.style.display = 'flex';
+          bubble('bot', res.error || 'هذا الملف سُجّل من قبل — أكّد إعادة التشغيل');
+          history.push({role:'assistant', content: res.error || 'هذا الملف سُجّل من قبل — أكّد إعادة التشغيل'}); saveHistory();
+        }
+        showError((res && res.error) || 'تعذر تأكيد التصفير');
+        syncAssistantConfirmBtn();
+        return;
+      }
+      hideAssistantConfirm();
+      bubble('bot', 'تم تأكيد التصفير — بدأ التنفيذ…');
+      history.push({role:'assistant', content:'تم تأكيد التصفير — بدأ التنفيذ…'}); saveHistory();
+      setProgress('بدأ تنفيذ التصفير…', 10);
+      lastStage = '';
+      startPolling();
+    }).catch(function (err) {
+      showError(err.message || 'تعذر الاتصال');
+      syncAssistantConfirmBtn();
+    });
   });
 
   if (!ENABLED) {

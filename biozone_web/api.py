@@ -3360,6 +3360,7 @@ def staff_get_delivery_context(order_name: str, sales_invoice: str | None = None
 @rate_limited("biozone_staff_assistant_upload")
 def staff_assistant_upload():
 	"""رفع شيت من الشات = موافقة على الاستيراد (قرار المالك)."""
+	from biozone_web.import_export import normalize_qty_mode
 	from biozone_web.services import sheet_agent, sheet_import
 	from biozone_web.services.assistant import assert_can_use_assistant
 
@@ -3370,9 +3371,10 @@ def staff_assistant_upload():
 		return {"ok": False, "error": _("ارفع الشيت أولًا")}
 	filename = (getattr(upload, "filename", "") or "sheet.xlsx").strip()
 	content = upload.read() or b""
+	qty_mode = normalize_qty_mode(frappe.form_dict.get("qty_mode"))
 	if sheet_agent.enabled():
-		return sheet_agent.start(content, filename)
-	return sheet_import.start(content, filename)
+		return sheet_agent.start(content, filename, qty_mode=qty_mode)
+	return sheet_import.start(content, filename, qty_mode=qty_mode)
 
 
 @frappe.whitelist(methods=["POST"])

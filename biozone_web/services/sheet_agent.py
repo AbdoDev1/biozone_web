@@ -18,7 +18,11 @@ from frappe import _
 from biozone_web.import_export import (
 	IMPORT_QUEUE,
 	IMPORT_TIMEOUT,
+	QTY_MODE_ADD,
+	QTY_MODE_RESET,
 	_get_run,
+	_resolve_warehouse,
+	normalize_qty_mode,
 	run_import_job,
 	run_validate_job,
 )
@@ -169,21 +173,28 @@ def _acquire_lock(run_name):
 	return bool(frappe.cache().set(LOCK_KEY, run_name, ex=IMPORT_TIMEOUT, nx=True))
 
 
-def start(content, filename):
+def start(content, filename, qty_mode=QTY_MODE_ADD):
 	"""ينشئ التشغيل + مساحة العمل، ويصفّ مهمة الوكيل."""
 	if not content:
 		return {"ok": False, "error": _("الملف فارغ")}
 	if len(content) > 5 * 1024 * 1024:
 		return {"ok": False, "error": _("حجم الملف يتجاوز الحد المسموح (5MB)")}
 
+	qty_mode = normalize_qty_mode(qty_mode)
+	try:
+		warehouse = _resolve_warehouse()
+	except Exception as exc:
+		return {"ok": False, "error": str(exc), "setup_error": True}
 	digest = sheet_import._file_hash(content)
 	run = frappe.get_doc(
 		{
 			"doctype": "Biozone Item Import",
 			"run_type": "Import",
+			"qty_mode": qty_mode,
 			"status": "Uploaded",
 			"file_name": _safe_name(filename),
 			"file_hash": digest,
+			"warehouse": warehouse,
 			"requested_by": frappe.session.user,
 		}
 	)
@@ -213,7 +224,7 @@ def start(content, filename):
 		job_id=f"biozone-sheet-agent-{run.name}",
 		run_name=run.name,
 	)
-	return {"ok": True, "run_name": run.name, "mode": "agent"}
+	return {"ok": True, "run_name": run.name, "mode": "agent", "qty_mode": qty_mode}
 
 
 def run_agent_job(run_name):
@@ -284,6 +295,9 @@ def run_agent_job(run_name):
 			frappe.db.commit()
 			run.reload()
 		if run.status != "Preview":
+			return
+		if normalize_qty_mode(run.get("qty_mode")) == QTY_MODE_RESET:
+			# Reset mode requires explicit confirmation after preview (BIO-Ai option A).
 			return
 		run.db_set("status", "Queued")
 		frappe.db.commit()

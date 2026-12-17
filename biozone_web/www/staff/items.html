@@ -226,14 +226,14 @@
 <div class="bg-amber-50 border border-amber-200/80 rounded-2xl px-4 py-3" data-purpose="qty-delta-notice">
 <button type="button" onclick="toggleImportHint('qty-delta-body', this)" aria-expanded="false" class="w-full flex items-center gap-3 text-right">
 <span class="material-symbols-outlined text-amber-700 text-xl shrink-0">warning</span>
-<span class="flex-1 text-sm font-black text-amber-800">تنبيه الكمية المضافة إلى المخزن الافتراضي</span>
+<span id="qty-delta-title" class="flex-1 text-sm font-black text-amber-800">تنبيه الكمية المضافة إلى المخزن الافتراضي</span>
 <svg class="w-4 h-4 shrink-0 text-amber-700 transition-transform" fill="none" stroke="currentColor" viewbox="0 0 24 24">
 <path d="M19 9l-7 7-7-7" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
 </svg>
 </button>
 <div id="qty-delta-body" class="hidden text-sm pt-2">
-<p class="font-black text-amber-800">الكمية = كمية مضافة جديدة إلى المخزن الافتراضي{% if import_warehouse %} ({{ import_warehouse|e }}){% endif %}، وليست الرصيد الكلي الحالي.</p>
-<p class="text-amber-700/90 text-xs mt-1 font-medium">تُسجَّل كل كمية مدخلة كحركة وارد (Material Receipt) حقيقية بتأثيرها المحاسبي الكامل. إعادة تشغيل نفس الملف ستضيف الكميات مرة أخرى — راجع التأكيد قبل الاعتماد.</p>
+<p id="qty-delta-lead" class="font-black text-amber-800">الكمية = كمية مضافة جديدة إلى المخزن الافتراضي{% if import_warehouse %} ({{ import_warehouse|e }}){% endif %}، وليست الرصيد الكلي الحالي.</p>
+<p id="qty-delta-help" class="text-amber-700/90 text-xs mt-1 font-medium">تُسجَّل كل كمية مدخلة كحركة وارد (Material Receipt) حقيقية بتأثيرها المحاسبي الكامل. إعادة تشغيل نفس الملف ستضيف الكميات مرة أخرى — راجع التأكيد قبل الاعتماد.</p>
 </div>
 </div>
 {% if import_warehouse_error %}
@@ -268,6 +268,22 @@
 </div>
 <!-- الرفع والمراحل -->
 <div class="bg-white rounded-2xl border border-borderSubtle shadow-card p-5 flex flex-col gap-4" data-purpose="import-upload-card">
+<div class="flex flex-col gap-3" data-purpose="import-qty-mode">
+<span class="text-sm font-black text-darkNavy">وضع الكمية في المخزن الافتراضي{% if import_warehouse %} ({{ import_warehouse|e }}){% endif %}</span>
+<div class="flex flex-col sm:flex-row gap-2">
+<label class="flex-1 flex items-center gap-2 border border-borderSubtle rounded-xl px-3 py-2.5 text-xs font-bold text-darkNavy cursor-pointer">
+<input type="radio" name="import-qty-mode" value="Add" checked onchange="setImportQtyMode(this.value)" class="w-4 h-4 accent-[#00685f]"/>
+<span>إضافة للمخزون (الافتراضي)</span>
+</label>
+<label class="flex-1 flex items-center gap-2 border border-borderSubtle rounded-xl px-3 py-2.5 text-xs font-bold text-alert-red cursor-pointer">
+<input type="radio" name="import-qty-mode" value="Reset" onchange="setImportQtyMode(this.value)" class="w-4 h-4" style="accent-color:#b42318"/>
+<span>تصفير وبدء بكميات الشيت</span>
+</label>
+</div>
+<div id="import-qty-reset-warning" class="hidden bg-alert-bg/50 border border-alert-red/30 rounded-xl px-4 py-3 text-xs font-bold text-alert-red leading-6">
+وضع التصفير: كميات الشيت تصبح الرصيد النهائي للأصناف المذكورة في المخزن فقط. الخلايا الفارغة تترك الرصيد الحالي، والأصناف غير المذكورة لا تتغير، والكمية 0 تعني تصفير رصيد الصنف. سيُطلب منك تأكيد إضافي بعد المعاينة قبل أي تغيير.
+</div>
+</div>
 <div class="flex flex-col sm:flex-row sm:items-center gap-3">
 <input id="import-file-input" type="file" accept=".xlsx,.csv" class="flex-1 text-sm text-slate-600 file:bg-surface-subtle file:border file:border-borderSubtle file:rounded-xl file:px-4 file:py-2.5 file:text-sm file:font-bold file:text-darkNavy hover:file:border-primary cursor-pointer"/>
 <button id="import-upload-btn" onclick="uploadImportFile()" class="bg-primary hover:bg-primary-hover text-white text-sm font-bold px-5 py-2.5 rounded-xl shadow-sm transition-all whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed">رفع وتحقق</button>
@@ -302,9 +318,13 @@
 <div id="import-preview-wrap" class="hidden flex-col gap-2">
 <p class="text-sm font-black text-darkNavy">معاينة الصفوف (أول 25 صفًا)</p>
 <div class="overflow-x-auto"><table class="w-full text-xs" id="import-preview-table">
-<thead><tr class="border-b border-borderSubtle text-slate-500 font-bold"><th class="py-2 px-2 text-right">صف</th><th class="py-2 px-2 text-right">الإجراء</th><th class="py-2 px-2 text-right">الكود</th><th class="py-2 px-2 text-right">السعر</th><th class="py-2 px-2 text-right">الكمية</th><th class="py-2 px-2 text-right">الخصومات</th><th class="py-2 px-2 text-right">الحالة</th></tr></thead>
+<thead><tr class="border-b border-borderSubtle text-slate-500 font-bold"><th class="py-2 px-2 text-right">صف</th><th class="py-2 px-2 text-right">الإجراء</th><th class="py-2 px-2 text-right">الكود</th><th class="py-2 px-2 text-right">السعر</th><th id="import-qty-col-header" class="py-2 px-2 text-right">الكمية</th><th class="py-2 px-2 text-right">الخصومات</th><th class="py-2 px-2 text-right">الحالة</th></tr></thead>
 <tbody></tbody>
 </table></div>
+<label id="import-reset-confirm-label" class="hidden items-center gap-2 text-xs font-bold text-alert-red cursor-pointer">
+<input id="import-reset-confirm-check" type="checkbox" onchange="syncImportConfirmButton('Preview')" class="w-4 h-4" style="accent-color:#b42318"/>
+<span>أتأكد أن كميات الشيت ستصبح الرصيد النهائي للأصناف المذكورة في المخزن</span>
+</label>
 <button id="import-confirm-btn" onclick="confirmImportFile()" class="bg-primary hover:bg-primary-hover text-white text-sm font-bold px-5 py-2.5 rounded-xl shadow-sm transition-all self-start disabled:opacity-50 disabled:cursor-not-allowed">تأكيد وبدء التنفيذ</button>
 </div>
 <!-- النتائج: الإنشاء/التحديث مقابل التسعير + الأخطاء -->
@@ -949,6 +969,9 @@ function disableCurrentItem() {
 
 /* ===== تبويب الاستيراد/التصدير: رفع → تحقق → معاينة → تأكيد → تقدم → نتائج ===== */
 let importRunName = null;
+let importQtyMode = 'Add';
+let importPreviewMode = 'Add';
+const IMPORT_WAREHOUSE = {{ (import_warehouse or '')|tojson }};
 let importPollTimer = null;
 let importPollStart = 0;
 const IMPORT_STALL_MS = 5 * 60 * 1000;
@@ -1019,8 +1042,42 @@ function hideImportPreview() {
   importShow('import-rerun-wrap', false);
   const rl = document.getElementById('import-rerun-label');
   if (rl) { rl.classList.add('hidden'); rl.classList.remove('flex'); }
+  const rc = document.getElementById('import-reset-confirm-label');
+  if (rc) { rc.classList.add('hidden'); rc.classList.remove('flex'); }
+  const rcc = document.getElementById('import-reset-confirm-check');
+  if (rcc) rcc.checked = false;
   const cb = document.getElementById('import-confirm-btn');
   if (cb) cb.disabled = true;
+}
+function setImportQtyMode(mode) {
+  importQtyMode = mode === 'Reset' ? 'Reset' : 'Add';
+  const isReset = importQtyMode === 'Reset';
+  document.querySelectorAll('input[name="import-qty-mode"]').forEach((el) => {
+    el.checked = el.value === importQtyMode;
+  });
+  const warn = document.getElementById('import-qty-reset-warning');
+  if (warn) warn.classList.toggle('hidden', !isReset);
+  const title = document.getElementById('qty-delta-title');
+  const lead = document.getElementById('qty-delta-lead');
+  const help = document.getElementById('qty-delta-help');
+  const wh = IMPORT_WAREHOUSE ? ' (' + IMPORT_WAREHOUSE + ')' : '';
+  if (title) title.textContent = isReset
+    ? 'تنبيه وضع تصفير المخزون وبدء بكميات الشيت'
+    : 'تنبيه الكمية المضافة إلى المخزن الافتراضي';
+  if (lead) lead.textContent = isReset
+    ? 'الكمية = الرصيد النهائي المطلوب للأصناف المذكورة في المخزن الافتراضي' + wh + '، وليست كمية مضافة.'
+    : 'الكمية = كمية مضافة جديدة إلى المخزن الافتراضي' + wh + '، وليست الرصيد الكلي الحالي.';
+  if (help) help.textContent = isReset
+    ? 'سيتم ضبط أرصدة الأصناف المذكورة فقط عبر تسوية مخزون (Stock Reconciliation) بتأثيرها المحاسبي الكامل. إعادة تشغيل نفس الملف ستستبدل الكميات مرة أخرى — راجع التأكيد قبل الاعتماد.'
+    : 'تُسجَّل كل كمية مدخلة كحركة وارد (Material Receipt) حقيقية بتأثيرها المحاسبي الكامل. إعادة تشغيل نفس الملف ستضيف الكميات مرة أخرى — راجع التأكيد قبل الاعتماد.';
+}
+function syncImportConfirmButton(status) {
+  const btn = document.getElementById('import-confirm-btn');
+  if (!btn) return;
+  const check = document.getElementById('import-reset-confirm-check');
+  const mustReset = importPreviewMode === 'Reset' && !(check && check.checked);
+  const busy = status === 'Queued' || status === 'Running';
+  btn.disabled = mustReset || busy;
 }
 function setImportUploadEnabled(on) {
   const b = document.getElementById('import-upload-btn');
@@ -1096,6 +1153,7 @@ function uploadImportFile() {
   importPollStart = Date.now();
   const fd = new FormData();
   fd.append('file', input.files[0]);
+  fd.append('qty_mode', importQtyMode);
   fetch('/api/method/biozone_web.import_export.staff_upload_import_file', {
     method: 'POST',
     headers: { 'X-Frappe-CSRF-Token': CSRF_TOKEN },
@@ -1157,6 +1215,10 @@ function loadImportPreview() {
       const d = res.message || {};
       if (!d.ok) { importFail(d.error); return; }
       renderImportCallouts(d);
+      importPreviewMode = (d.qty_mode || 'Add') === 'Reset' ? 'Reset' : 'Add';
+      const isReset = importPreviewMode === 'Reset';
+      const header = document.getElementById('import-qty-col-header');
+      if (header) header.textContent = isReset ? 'الكمية (الحالي ← الجديد)' : 'الكمية';
       const tb = document.querySelector('#import-preview-table tbody');
       tb.innerHTML = '';
       (d.rows || []).forEach((r) => {
@@ -1166,11 +1228,14 @@ function loadImportPreview() {
           ? '<span class="text-alert-red font-bold">أخطاء: ' + importEsc(r.errors.join('؛ ')) + '</span>'
           : '<span class="text-primary font-bold">' + (r.action === 'create' ? 'إنشاء' : 'تحديث') + '</span>';
         const v = r.values || {};
+        const qtyCell = isReset && r.current_qty !== undefined
+          ? '<span class="text-slate-500">' + importEsc(importCellText(r.current_qty)) + '</span> ← ' + importEsc(importCellText(v.qty))
+          : importEsc(importCellText(v.qty));
         tr.innerHTML = '<td class="py-2 px-2 font-mono">' + importEsc(r.n) + '</td>'
           + '<td class="py-2 px-2">' + (r.action === 'create' ? 'إنشاء' : r.action === 'update' ? 'تحديث' : '—') + '</td>'
           + '<td class="py-2 px-2 font-mono">' + importEsc(importCellText(r.item_code)) + '</td>'
           + '<td class="py-2 px-2 font-mono">' + importEsc(importCellText(v.price)) + '</td>'
-          + '<td class="py-2 px-2 font-mono">' + importEsc(importCellText(v.qty)) + '</td>'
+          + '<td class="py-2 px-2 font-mono">' + qtyCell + '</td>'
           + '<td class="py-2 px-2">' + importEsc(importDiscountSummary(r)) + '</td>'
           + '<td class="py-2 px-2">' + badge + '</td>';
         tb.appendChild(tr);
@@ -1179,34 +1244,57 @@ function loadImportPreview() {
       const rw = document.getElementById('import-rerun-wrap');
       const rl = document.getElementById('import-rerun-label');
       if (d.prior_runs && d.prior_runs.length) {
-        rw.innerHTML = 'تنبيه: هذا الملف سُجّل كتشغيل مكتمل من قبل (' + importEsc(d.prior_runs[0].name) + ' بتاريخ ' + importEsc(d.prior_runs[0].creation) + '). إعادة التشغيل ستضيف الكميات مرة أخرى.';
+        rw.innerHTML = 'تنبيه: هذا الملف سُجّل كتشغيل مكتمل من قبل (' + importEsc(d.prior_runs[0].name) + ' بتاريخ ' + importEsc(d.prior_runs[0].creation) + '). إعادة التشغيل '
+          + (isReset ? 'ستستبدل الكميات مرة أخرى.' : 'ستضيف الكميات مرة أخرى.');
         rw.classList.remove('hidden');
         rl.classList.remove('hidden'); rl.classList.add('flex');
       } else { rw.classList.add('hidden'); rl.classList.add('hidden'); rl.classList.remove('flex'); }
-      if (d.status === 'Queued' || d.status === 'Running') { document.getElementById('import-confirm-btn').disabled = true; }
+      const rc = document.getElementById('import-reset-confirm-label');
+      const rcc = document.getElementById('import-reset-confirm-check');
+      if (rc) {
+        rc.classList.toggle('hidden', !isReset);
+        rc.classList.toggle('flex', isReset);
+      }
+      if (rcc) rcc.checked = false;
+      const btn = document.getElementById('import-confirm-btn');
+      if (btn) {
+        btn.textContent = isReset ? 'تأكيد التصفير وبدء التنفيذ' : 'تأكيد وبدء التنفيذ';
+        btn.style.background = isReset ? '#b42318' : '';
+      }
+      syncImportConfirmButton(d.status || 'Preview');
     })
     .catch(() => importFail('تعذر تحميل المعاينة'));
 }
 function confirmImportFile() {
   importClearFail();
+  if (importPreviewMode === 'Reset') {
+    const rcc = document.getElementById('import-reset-confirm-check');
+    if (!rcc || !rcc.checked) {
+      importFail('أكّد أولًا أن كميات الشيت ستصبح الرصيد النهائي قبل تنفيذ التصفير');
+      return;
+    }
+  }
   document.getElementById('import-confirm-btn').disabled = true;
   const rerun = document.getElementById('import-rerun-check').checked ? 1 : 0;
+  const reset = importPreviewMode === 'Reset' ? 1 : 0;
   fetch('/api/method/biozone_web.import_export.staff_confirm_import', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Frappe-CSRF-Token': CSRF_TOKEN },
-    body: JSON.stringify({ run_name: importRunName, confirm_rerun: rerun }),
+    body: JSON.stringify({ run_name: importRunName, confirm_rerun: rerun, confirm_reset: reset }),
   })
     .then((res) => { if (!res.ok) throw new Error('resok-import-confirm'); return res.json(); })
     .then((res) => {
       const d = res.message || {};
       if (!d.ok) {
-        document.getElementById('import-confirm-btn').disabled = false;
+        syncImportConfirmButton('Preview');
         if (d.need_rerun_confirm) {
           const rw = document.getElementById('import-rerun-wrap');
           rw.textContent = d.error;
           rw.classList.remove('hidden');
           const rl = document.getElementById('import-rerun-label');
           rl.classList.remove('hidden'); rl.classList.add('flex');
+        } else if (d.need_reset_confirm) {
+          importFail(d.error);
         } else { importFail(d.error); }
         return;
       }
@@ -1215,7 +1303,7 @@ function confirmImportFile() {
       importPollStart = Date.now();
       pollImportStatus(false);
     })
-    .catch(() => { document.getElementById('import-confirm-btn').disabled = false; importFail('تعذر الاتصال بالسيرفر'); });
+    .catch(() => { syncImportConfirmButton('Preview'); importFail('تعذر الاتصال بالسيرفر'); });
 }
 /* ===== تبويب وحدات العرض: تغيير يُعلَّم + زر حفظ صريح يسري فورًا =====
    القراءة من القاعدة حية بلا كاش — الحفظ يظهر في كل المتاجر مباشرة. */
@@ -1347,14 +1435,17 @@ function importWarningsGoToPage(page) {
 function renderImportResult(s) {
   importShow('import-result-wrap', true, true);
   const items = s.items || [], pricing = s.pricing || [], errors = s.errors || [];
+  const modeLabel = s.qty_mode === 'Reset' ? ' • الوضع: تصفير وبدء بكميات الشيت' : ' • الوضع: إضافة للمخزون';
   document.getElementById('import-result-summary').textContent =
-    'اكتمل التنفيذ — أصناف: ' + items.length + ' • تسعير: ' + pricing.length + ' • أخطاء: ' + errors.length;
+    'اكتمل التنفيذ — أصناف: ' + items.length + ' • تسعير: ' + pricing.length + ' • أخطاء: ' + errors.length + modeLabel;
   const io = document.getElementById('import-items-result');
   io.innerHTML = items.length ? '' : '<span class="text-slate-400">لا نتائج أصناف</span>';
   items.forEach((r) => {
     const p = document.createElement('p');
     p.textContent = 'صف ' + r.row + ' • ' + r.item_code + ' • ' + (r.action === 'create' ? 'إنشاء' : 'تحديث')
-      + (r.stock_entry ? ' • حركة ' + r.stock_entry : '') + (r.price_updated ? ' • سعر' : '');
+      + (r.stock_entry ? ' • حركة ' + r.stock_entry : '')
+      + (r.stock_reconciliation ? ' • تسوية مخزون ' + r.stock_reconciliation : '')
+      + (r.price_updated ? ' • سعر' : '');
     io.appendChild(p);
   });
   const po = document.getElementById('import-pricing-result');

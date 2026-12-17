@@ -14,7 +14,9 @@ Same conventions as the existing staff_* functions in api.py:
 
 Locked product decisions implemented here (section 12.6 of the plan):
 1. Quantity cells are ADDED deltas posted via submitted Material Receipt to
-   the single resolved default warehouse.
+   the single resolved default warehouse. Optional Reset mode sets the
+   listed items' balance to the sheet quantity via Stock Reconciliation
+   (blank = leave unchanged, 0 = zero the item's balance).
 2. Public price overwrites Item Price / Standard Selling (site currency).
 3. One simple Pricing Rule per (Item, Customer Group); no priority/min_qty.
 4. item_code alone is a valid key; barcode+code must agree or the row fails.
@@ -44,6 +46,14 @@ MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 MAX_ROWS = 2000
 PREVIEW_ROWS = 25
 PUBLIC_PRICE_LIST = "Standard Selling"
+QTY_MODE_ADD = "Add"
+QTY_MODE_RESET = "Reset"
+
+
+def normalize_qty_mode(value):
+	"""Normalize the import quantity mode; unknown/blank defaults to Add."""
+	mode = str(value or "").strip().lower()
+	return QTY_MODE_RESET if mode in ("reset", "replace") else QTY_MODE_ADD
 
 # Internal column keys -> Arabic headers (template order).
 # Phase-2 columns: large unit BEFORE small unit, then the count.
@@ -553,7 +563,7 @@ def validate_rows(raw_rows, key_by_index, active_groups):
 			if not ok:
 				row["errors"].append(_("الكمية ليست رقمًا صالحًا"))
 			elif amount < 0:
-				row["errors"].append(_("الكمية المضافة يجب أن تكون أكبر من صفر"))
+				row["errors"].append(_("الكمية يجب ألا تكون سالبة"))
 		for gname, raw in (values.get("discounts") or {}).items():
 			v = (raw or "").strip()
 			if not v:
@@ -752,6 +762,66 @@ def _import_apply_qty(item_code, qty_cell, uom_cell, warehouse, run_name, row_n)
 	return stock_entry.name
 
 
+def _import_apply_reset_qty(item_code, qty_cell, uom_cell, warehouse, run_name, row_n):
+	"""Set the item's warehouse balance to the sheet quantity (Reset mode).
+
+	Blank cell = leave current balance unchanged. Zero = set balance to zero.
+	Uses a submitted Stock Reconciliation per changed row; returns its name or
+	None when the cell is blank or the target already equals the current Bin qty.
+	"""
+	qty_raw = (qty_cell or "").strip()
+	if not qty_raw:
+		return None
+	ok, qty = _strict_num(qty_raw)
+	if not ok or qty < 0:
+		raise frappe.ValidationError(_("الكمية المستهدفة يجب أن تكون رقمًا غير سالب"))
+	item = frappe.db.get_value("Item", item_code, ["stock_uom"], as_dict=True)
+	uom = (uom_cell or "").strip() or item.stock_uom
+	conversion_factor = 1.0
+	if uom != item.stock_uom:
+		conversion_factor = frappe.db.get_value(
+			"UOM Conversion Detail",
+			{"parent": item_code, "parenttype": "Item", "uom": uom},
+			"conversion_factor",
+		)
+		if not conversion_factor:
+			frappe.throw(_("الوحدة {0} غير معرّفة للصنف {1}").format(uom, item_code))
+	target_qty = frappe.utils.flt(qty) * frappe.utils.flt(conversion_factor)
+	current = frappe.db.get_value(
+		"Bin",
+		{"item_code": item_code, "warehouse": warehouse},
+		["actual_qty", "valuation_rate"],
+		as_dict=True,
+	) or {}
+	current_qty = frappe.utils.flt(current.get("actual_qty"))
+	if abs(current_qty - target_qty) < 1e-9:
+		return None
+	company = frappe.db.get_value("Warehouse", warehouse, "company")
+	if not company:
+		raise frappe.ValidationError(_("المخزن {0} غير مرتبط بشركة").format(warehouse))
+	valuation = frappe.utils.flt(current.get("valuation_rate"))
+	recon = frappe.get_doc(
+		{
+			"doctype": "Stock Reconciliation",
+			"purpose": "Stock Reconciliation",
+			"company": company,
+			"set_warehouse": warehouse,
+			"items": [
+				{
+					"item_code": item_code,
+					"warehouse": warehouse,
+					"qty": target_qty,
+					"valuation_rate": valuation or 0,
+					"allow_zero_valuation_rate": 0 if valuation else 1,
+				}
+			],
+		}
+	)
+	recon.insert()
+	recon.submit()
+	return recon.name
+
+
 def _import_upsert_conversion(doc, large, factor_raw, min_raw):
 	"""Create/update the single large-unit conversion row (Phase 2).
 
@@ -786,7 +856,7 @@ def _import_upsert_conversion(doc, large, factor_raw, min_raw):
 	return True
 
 
-def _process_staged_row(row, warehouse, run_name, brand_map=None):
+def _process_staged_row(row, warehouse, run_name, brand_map=None, qty_mode=QTY_MODE_ADD):
 	"""Create/update one staged row. Returns (item_outcome, pricing_outcomes).
 
 	Raises on unexpected errors; validation errors are pre-caught at staging
@@ -903,11 +973,18 @@ def _process_staged_row(row, warehouse, run_name, brand_map=None):
 			pricing_outcomes.append(
 				{"row": row["n"], "item_code": doc.name, "group": gname, "rule": rule}
 			)
-	se_name = _import_apply_qty(
-		doc.name, values.get("qty", ""), uom, warehouse, run_name, row["n"]
-	)
-	if se_name:
-		item_outcome["stock_entry"] = se_name
+	if normalize_qty_mode(qty_mode) == QTY_MODE_RESET:
+		recon_name = _import_apply_reset_qty(
+			doc.name, values.get("qty", ""), uom, warehouse, run_name, row["n"]
+		)
+		if recon_name:
+			item_outcome["stock_reconciliation"] = recon_name
+	else:
+		se_name = _import_apply_qty(
+			doc.name, values.get("qty", ""), uom, warehouse, run_name, row["n"]
+		)
+		if se_name:
+			item_outcome["stock_entry"] = se_name
 	return item_outcome, pricing_outcomes
 
 
@@ -1021,10 +1098,12 @@ def staff_upload_import_file():
 		warehouse = _resolve_warehouse()
 	except Exception as e:
 		return {"ok": False, "error": str(e), "setup_error": True}
+	qty_mode = normalize_qty_mode(frappe.form_dict.get("qty_mode"))
 	run = frappe.get_doc(
 		{
 			"doctype": "Biozone Item Import",
 			"run_type": "Import",
+			"qty_mode": qty_mode,
 			"status": "Uploaded",
 			"file_name": filename,
 			"file_hash": file_hash,
@@ -1053,7 +1132,12 @@ def staff_upload_import_file():
 		enqueue_after_commit=True,
 		run_name=run.name,
 	)
-	return {"ok": True, "run_name": run.name, "total_rows": len(parsed["rows"])}
+	return {
+		"ok": True,
+		"run_name": run.name,
+		"total_rows": len(parsed["rows"]),
+		"qty_mode": qty_mode,
+	}
 
 
 def run_validate_job(run_name):
@@ -1092,6 +1176,13 @@ def run_validate_job(run_name):
 		)
 		staged, counts, _file_errors = validate_rows(parsed["rows"], key_by_index, active_groups)
 		warnings = []
+		if normalize_qty_mode(run.get("qty_mode")) == QTY_MODE_RESET:
+			warnings.append(
+				"وضع الكمية: تصفير وبدء بكميات الشيت — ستُضبط أرصدة الأصناف المذكورة "
+				"في المخزن {0} على الكميات المكتوبة في الشيت فقط. الخلايا الفارغة "
+				"تترك الرصيد الحالي، والأصناف غير المذكورة لا تتغير، والكمية 0 "
+				"تعني تصفير رصيد الصنف.".format(run.warehouse or "")
+			)
 		if unknown:
 			warnings.append(
 				"أعمدة غير معروفة تم تجاهلها: " + "، ".join(unknown)
@@ -1161,6 +1252,7 @@ def staff_import_status(run_name):
 	out = {
 		"ok": True,
 		"status": run.status,
+		"qty_mode": normalize_qty_mode(run.get("qty_mode")),
 		"total_rows": run.total_rows or 0,
 		"rows_to_create": run.rows_to_create or 0,
 		"rows_to_update": run.rows_to_update or 0,
@@ -1194,10 +1286,28 @@ def staff_import_preview(run_name, limit=PREVIEW_ROWS):
 	except Exception:
 		staged = []
 	prior = _prior_completed_runs(run.file_hash, run.name)
+	preview_rows = staged[: int(limit or PREVIEW_ROWS)]
+	qty_mode = normalize_qty_mode(run.get("qty_mode"))
+	if qty_mode == QTY_MODE_RESET:
+		codes = sorted({r.get("item_code") for r in preview_rows if r.get("item_code")})
+		bin_qty = {}
+		if codes:
+			for b in frappe.get_all(
+				"Bin",
+				filters={"item_code": ["in", codes], "warehouse": run.warehouse},
+				fields=["item_code", "actual_qty"],
+				limit_page_length=0,
+			):
+				bin_qty[b.item_code] = b.actual_qty or 0
+		preview_rows = [
+			dict(r, current_qty=bin_qty.get(r.get("item_code"), 0))
+			for r in preview_rows
+		]
 	return {
 		"ok": True,
 		"status": run.status,
-		"rows": staged[: int(limit or PREVIEW_ROWS)],
+		"qty_mode": qty_mode,
+		"rows": preview_rows,
 		"total": len(staged),
 		"missing_columns": (run.missing_columns or "").split("\n") if run.missing_columns else [],
 		"warnings": (run.warnings or "").split("\n") if run.warnings else [],
@@ -1215,7 +1325,7 @@ def staff_import_preview(run_name, limit=PREVIEW_ROWS):
 
 
 @frappe.whitelist(methods=["POST"])
-def staff_confirm_import(run_name, confirm_rerun=0):
+def staff_confirm_import(run_name, confirm_rerun=0, confirm_reset=0):
 	"""User-confirmed commit gate: idempotency check, then queue commit job.
 
 	Stages: Preview (here) -> Queued -> Running -> Completed/Partial/Failed.
@@ -1229,15 +1339,31 @@ def staff_confirm_import(run_name, confirm_rerun=0):
 			"ok": False,
 			"error": _("لا يمكن التأكيد — الحالة الحالية: {0}").format(run.status),
 		}
+	qty_mode = normalize_qty_mode(run.get("qty_mode"))
+	if qty_mode == QTY_MODE_RESET and not frappe.utils.cint(confirm_reset):
+		return {
+			"ok": False,
+			"need_reset_confirm": True,
+			"error": _(
+				"وضع التصفير يحتاج تأكيدًا صريحًا بعد المعاينة قبل تنفيذ أي تغيير في المخزون."
+			),
+		}
 	prior = _prior_completed_runs(run.file_hash, run.name)
 	if prior and not frappe.utils.cint(confirm_rerun):
+		if qty_mode == QTY_MODE_RESET:
+			rerun_error = _(
+				"هذا الملف نفسه سُجّل كتشغيل مكتمل من قبل ({0}) — إعادة التشغيل "
+				"ستستبدل الكميات مرة أخرى. أكّد صراحة للمتابعة."
+			).format(prior[0].name)
+		else:
+			rerun_error = _(
+				"هذا الملف نفسه سُجّل كتشغيل مكتمل من قبل ({0}) — إعادة التشغيل "
+				"ستضيف الكميات مرة أخرى. أكّد صراحة للمتابعة."
+			).format(prior[0].name)
 		return {
 			"ok": False,
 			"need_rerun_confirm": True,
-			"error": _(
-				"هذا الملف نفسه سُجّل كتشغيل مكتمل من قبل ({0}) — إعادة التشغيل "
-				"ستضيف الكميات مرة أخرى. أكّد صراحة للمتابعة."
-			).format(prior[0].name),
+			"error": rerun_error,
 			"prior_runs": [
 				{
 					"name": p.name,
@@ -1297,6 +1423,7 @@ def run_import_job(run_name):
 		items_out, pricing_out, errors = [], [], []
 		created = updated = failed = 0
 		brand_map = _brand_lookup_map()
+		qty_mode = normalize_qty_mode(run.get("qty_mode"))
 		for i, row in enumerate(staged):
 			if row.get("errors"):
 				failed += 1
@@ -1312,7 +1439,7 @@ def run_import_job(run_name):
 			frappe.db.savepoint(sp)
 			try:
 				item_outcome, pricing_outcomes = _process_staged_row(
-					row, warehouse, run_name, brand_map=brand_map
+					row, warehouse, run_name, brand_map=brand_map, qty_mode=qty_mode
 				)
 				frappe.db.release_savepoint(sp)
 				items_out.append(item_outcome)
@@ -1352,6 +1479,7 @@ def run_import_job(run_name):
 			"result_json",
 			frappe.as_json(
 				{
+					"qty_mode": qty_mode,
 					"staged": staged,
 					"items": items_out,
 					"pricing": pricing_out,

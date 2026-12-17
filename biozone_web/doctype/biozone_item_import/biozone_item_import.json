@@ -9,6 +9,7 @@
  "engine": "InnoDB",
  "field_order": [
   "run_type",
+  "qty_mode",
   "status",
   "file_section",
   "file_name",
@@ -43,6 +44,13 @@
    "label": "Run Type",
    "options": "Import\nExport",
    "reqd": 1
+  },
+  {
+   "default": "Add",
+   "fieldname": "qty_mode",
+   "fieldtype": "Select",
+   "label": "Quantity Mode",
+   "options": "Add\nReset"
   },
   {
    "fieldname": "status",
@@ -178,7 +186,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-09-16 00:00:00.000000",
+ "modified": "2026-12-17 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "Biozone Web",
  "name": "Biozone Item Import",

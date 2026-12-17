@@ -17,9 +17,13 @@ from biozone_web.import_export import (
 	IMPORT_QUEUE,
 	IMPORT_TIMEOUT,
 	MAX_UPLOAD_BYTES,
+	QTY_MODE_ADD,
+	QTY_MODE_RESET,
 	_build_workbook,
 	_get_run,
 	_prior_completed_runs,
+	_resolve_warehouse,
+	normalize_qty_mode,
 	run_import_job,
 	run_validate_job,
 )
@@ -124,13 +128,18 @@ def check_repeat(content):
 	}
 
 
-def start(content, filename, confirm_rerun=0):
+def start(content, filename, confirm_rerun=0, qty_mode=QTY_MODE_ADD):
 	"""ينشئ التشغيل ويصفّ المهمة الخلفية. لا يكتب أي صنف هنا."""
 	if not content:
 		return {"ok": False, "error": _("الملف فارغ")}
 	if len(content) > MAX_UPLOAD_BYTES:
 		return {"ok": False, "error": _("حجم الملف يتجاوز الحد المسموح (5MB)")}
 
+	qty_mode = normalize_qty_mode(qty_mode)
+	try:
+		warehouse = _resolve_warehouse()
+	except Exception as exc:
+		return {"ok": False, "error": str(exc), "setup_error": True}
 	digest = _file_hash(content)
 	prior = _prior_completed_runs(digest, None)
 	if prior and not frappe.utils.cint(confirm_rerun):
@@ -153,9 +162,11 @@ def start(content, filename, confirm_rerun=0):
 		{
 			"doctype": "Biozone Item Import",
 			"run_type": "Import",
+			"qty_mode": qty_mode,
 			"status": "Uploaded",
 			"file_name": filename or "sheet.xlsx",
 			"file_hash": digest,
+			"warehouse": warehouse,
 			"requested_by": frappe.session.user,
 			"confirmed_rerun": 1 if frappe.utils.cint(confirm_rerun) else 0,
 		}
@@ -171,7 +182,7 @@ def start(content, filename, confirm_rerun=0):
 		job_id=f"biozone-sheet-import-{run.name}",
 		run_name=run.name,
 	)
-	return {"ok": True, "run_name": run.name}
+	return {"ok": True, "run_name": run.name, "qty_mode": qty_mode}
 
 
 def run_sheet_job(run_name):
@@ -253,6 +264,10 @@ def run_sheet_job(run_name):
 		if run.status != "Preview":
 			return
 
+		if normalize_qty_mode(run.get("qty_mode")) == QTY_MODE_RESET:
+			# Reset mode requires explicit confirmation after preview.
+			return
+
 		run.db_set("status", "Queued")
 		frappe.db.commit()
 		run_import_job(run_name)
@@ -263,10 +278,18 @@ def run_sheet_job(run_name):
 def status(run_name):
 	"""حالة التشغيل للاستقصاء من الشات."""
 	run = _get_run(run_name)
+	prior = []
+	if run.status == "Preview":
+		prior = [
+			{"name": p.name, "creation": str(p.creation)}
+			for p in _prior_completed_runs(run.file_hash, run.name)
+		]
 	return {
 		"ok": True,
 		"run_name": run.name,
 		"status": run.status,
+		"qty_mode": normalize_qty_mode(run.get("qty_mode")),
+		"prior_runs": prior,
 		"file_name": run.file_name,
 		"total_rows": run.total_rows or 0,
 		"to_create": run.rows_to_create or 0,
