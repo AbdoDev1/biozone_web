@@ -141,6 +141,7 @@ try {
 </div>
 <div class="flex items-center gap-4 sm:gap-6">
 <span class="hidden sm:inline text-xs text-navy-text/50 font-medium">{{ today_display }}</span>
+<span class="bz-theme-toggle-desktop">{% include "biozone_web/templates/includes/theme_toggle.html" %}</span>
 {# Bell extracted to the shared partial (Phase 2 step 0) — staff mode keeps
    Phase-1 behavior byte-for-byte. #}
 {% set bz_bell_mode = "staff" %}

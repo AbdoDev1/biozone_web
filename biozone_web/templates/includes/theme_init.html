@@ -1,0 +1,78 @@
+{# Shared theme boot — runs in <head> before CSS/paint so there is no
+   light-mode flash when the saved/system theme is dark.
+   Preference is stored per origin in localStorage under `biozone-theme`
+   (`light` or `dark`); absence means follow prefers-color-scheme. #}
+<script>
+(function () {
+  var KEY = 'biozone-theme';
+  var root = document.documentElement;
+  var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  function readPref() {
+    try {
+      var v = localStorage.getItem(KEY);
+      return (v === 'light' || v === 'dark') ? v : 'system';
+    } catch (e) { return 'system'; }
+  }
+  function effective(pref) {
+    if (pref === 'light' || pref === 'dark') return pref;
+    return mq && mq.matches ? 'dark' : 'light';
+  }
+  function paintButtons(mode) {
+    var dark = mode === 'dark';
+    var buttons = document.querySelectorAll('[data-bz-theme-toggle]');
+    for (var i = 0; i < buttons.length; i++) {
+      buttons[i].setAttribute('aria-pressed', dark ? 'true' : 'false');
+      var label = dark ? 'التبديل إلى الوضع الفاتح' : 'التبديل إلى الوضع الداكن';
+      buttons[i].setAttribute('aria-label', label);
+      buttons[i].setAttribute('title', label);
+    }
+  }
+  var pref = readPref();
+  function apply(nextPref) {
+    pref = nextPref === 'light' || nextPref === 'dark' ? nextPref : 'system';
+    var mode = effective(pref);
+    root.classList.toggle('dark', mode === 'dark');
+    root.setAttribute('data-bz-theme', mode);
+    root.setAttribute('data-bz-theme-pref', pref);
+    paintButtons(mode);
+  }
+  function setPref(nextPref) {
+    pref = nextPref === 'light' || nextPref === 'dark' ? nextPref : 'system';
+    try {
+      if (pref === 'system') localStorage.removeItem(KEY);
+      else localStorage.setItem(KEY, pref);
+    } catch (e) { /* storage unavailable: keep in-memory preference */ }
+    var mode = effective(pref);
+    root.classList.toggle('dark', mode === 'dark');
+    root.setAttribute('data-bz-theme', mode);
+    root.setAttribute('data-bz-theme-pref', pref);
+    paintButtons(mode);
+  }
+  function toggle() {
+    setPref(effective(pref) === 'dark' ? 'light' : 'dark');
+  }
+  apply(pref);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () { paintButtons(effective(pref)); });
+  } else {
+    paintButtons(effective(pref));
+  }
+  document.addEventListener('click', function (ev) {
+    var target = ev.target && ev.target.closest ? ev.target.closest('[data-bz-theme-toggle]') : null;
+    if (!target) return;
+    ev.preventDefault();
+    toggle();
+  });
+  if (mq) {
+    var onSystemChange = function () { if (pref === 'system') apply('system'); };
+    if (mq.addEventListener) mq.addEventListener('change', onSystemChange);
+    else if (mq.addListener) mq.addListener(onSystemChange);
+  }
+  window.BzTheme = {
+    get: function () { return effective(pref); },
+    getPreference: function () { return pref; },
+    set: setPref,
+    toggle: toggle
+  };
+})();
+</script>

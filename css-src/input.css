@@ -1,3 +1,543 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* ── Theme tokens (light defaults; `html.dark` overrides below) ───────── */
+:root {
+  --bz-alert-bg: 255 218 214;
+  --bz-alert-red: 186 26 26;
+  --bz-amber-text: 146 64 14;
+  --bz-app-bg: 241 245 249;
+  --bz-background: 248 249 255;
+  --bz-border-subtle: 226 232 240;
+  --bz-dark-navy: 11 28 48;
+  --bz-error: 186 26 26;
+  --bz-error-container: 255 218 214;
+  --bz-inverse-on-surface: 234 241 255;
+  --bz-inverse-primary: 107 216 203;
+  --bz-inverse-surface: 33 49 69;
+  --bz-navy-text: 11 28 48;
+  --bz-on-background: 11 28 48;
+  --bz-on-error: 255 255 255;
+  --bz-on-error-container: 147 0 10;
+  --bz-on-primary: 255 255 255;
+  --bz-on-primary-container: 244 255 252;
+  --bz-on-primary-fixed: 0 32 29;
+  --bz-on-primary-fixed-variant: 0 80 73;
+  --bz-on-secondary: 255 255 255;
+  --bz-on-secondary-container: 98 101 103;
+  --bz-on-secondary-fixed: 25 28 30;
+  --bz-on-secondary-fixed-variant: 68 71 73;
+  --bz-on-surface: 11 28 48;
+  --bz-on-surface-variant: 61 73 71;
+  --bz-on-tertiary: 255 255 255;
+  --bz-on-tertiary-container: 254 252 255;
+  --bz-on-tertiary-fixed: 19 27 46;
+  --bz-on-tertiary-fixed-variant: 63 70 92;
+  --bz-outline: 109 122 119;
+  --bz-outline-variant: 188 201 198;
+  --bz-primary: 0 104 95;
+  --bz-primary-accent: 0 131 120;
+  --bz-primary-container: 0 131 120;
+  --bz-primary-fixed: 137 245 231;
+  --bz-primary-fixed-dim: 107 216 203;
+  --bz-primary-hover: 0 84 77;
+  --bz-primary-light: 230 243 242;
+  --bz-secondary: 92 95 97;
+  --bz-secondary-container: 224 227 229;
+  --bz-secondary-fixed: 224 227 229;
+  --bz-secondary-fixed-dim: 196 199 201;
+  --bz-surface: 248 249 255;
+  --bz-surface-bright: 248 249 255;
+  --bz-surface-container: 229 238 255;
+  --bz-surface-container-high: 220 233 255;
+  --bz-surface-container-highest: 211 228 254;
+  --bz-surface-container-low: 239 244 255;
+  --bz-surface-container-lowest: 255 255 255;
+  --bz-surface-dim: 203 219 245;
+  --bz-surface-subtle: 239 244 255;
+  --bz-surface-tint: 0 106 97;
+  --bz-surface-variant: 211 228 254;
+  --bz-surface-muted: 241 245 249;
+  --bz-tertiary: 84 92 114;
+  --bz-tertiary-container: 108 116 139;
+  --bz-tertiary-fixed: 218 226 253;
+  --bz-tertiary-fixed-dim: 190 198 224;
+
+  /* Support tokens used by custom rules (not Tailwind palette names). */
+  --bz-primary-ink: 0 104 95;
+  --bz-danger-ink: 186 26 26;
+  --bz-ai-accent: 11 92 255;
+  --bz-success-bg: 236 253 245;
+  --bz-success-border: 110 231 183;
+  --bz-success-text: 6 95 70;
+  --bz-warning-bg: 255 251 235;
+  --bz-warning-border: 252 211 77;
+  --bz-warning-text: 146 64 14;
+  --bz-danger-bg: 255 218 214;
+  --bz-danger-border: 186 26 26;
+  --bz-danger-text: 147 0 10;
+}
+
+html { color-scheme: light; }
+
+/* Shared theme toggle button (store header/login + staff shell/login). */
+.bz-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: rgb(var(--bz-on-surface-variant));
+  cursor: pointer;
+  transition: background-color .15s ease, color .15s ease;
+}
+.bz-theme-toggle:hover {
+  background: rgb(var(--bz-surface-container-high));
+  color: rgb(var(--bz-primary-ink));
+}
+.bz-theme-toggle:focus-visible {
+  outline: 2px solid rgb(var(--bz-primary-ink));
+  outline-offset: 2px;
+}
+.bz-theme-icon {
+  width: 22px;
+  height: 22px;
+  display: none;
+  flex-shrink: 0;
+}
+html:not(.dark) .bz-theme-icon--moon,
+html.dark .bz-theme-icon--sun { display: block; }
+.bz-staff-theme-item .bz-theme-icon {
+  width: 20px;
+  height: 20px;
+}
+.bz-theme-toggle-desktop { display: inline-flex; }
+.bz-staff-theme-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px;
+  border: 0;
+  background: transparent;
+  color: rgb(var(--bz-navy-text) / 0.5);
+  cursor: pointer;
+  font-family: inherit;
+}
+.bz-staff-theme-item:hover,
+.bz-staff-theme-item:focus-visible { color: rgb(var(--bz-primary-ink)); outline: none; }
+@media (max-width: 639px) {
+  .bz-theme-toggle-desktop { display: none; }
+}
+
+/* Keep selected brand accents / product photo wells light in dark mode. */
+.dark .bz-keep-light {
+  background-color: #ffffff !important;
+  color: #00685f !important;
+}
+.dark .bz-keep-light:hover {
+  background-color: #eff4ff !important;
+}
+
+@media screen {
+  html.dark {
+    color-scheme: dark;
+    --bz-alert-bg: 74 22 20;
+    --bz-alert-red: 198 40 40;
+    --bz-amber-text: 252 211 77;
+    --bz-app-bg: 7 16 28;
+    --bz-background: 11 22 38;
+    --bz-border-subtle: 36 54 79;
+    --bz-dark-navy: 231 238 247;
+    --bz-error: 198 40 40;
+    --bz-error-container: 74 22 20;
+    --bz-inverse-on-surface: 17 31 51;
+    --bz-inverse-primary: 0 104 95;
+    --bz-inverse-surface: 231 238 247;
+    --bz-navy-text: 231 238 247;
+    --bz-on-background: 231 238 247;
+    --bz-on-error: 255 255 255;
+    --bz-on-error-container: 255 218 214;
+    --bz-on-primary: 255 255 255;
+    --bz-on-primary-container: 255 255 255;
+    --bz-on-primary-fixed: 0 32 29;
+    --bz-on-primary-fixed-variant: 0 80 73;
+    --bz-on-secondary: 28 31 33;
+    --bz-on-secondary-container: 220 227 232;
+    --bz-on-secondary-fixed: 25 28 30;
+    --bz-on-secondary-fixed-variant: 68 71 73;
+    --bz-on-surface: 231 238 247;
+    --bz-on-surface-variant: 169 184 200;
+    --bz-on-tertiary: 28 36 52;
+    --bz-on-tertiary-container: 238 241 248;
+    --bz-on-tertiary-fixed: 19 27 46;
+    --bz-on-tertiary-fixed-variant: 63 70 92;
+    --bz-outline: 143 160 179;
+    --bz-outline-variant: 58 76 100;
+    --bz-primary: 12 127 118;
+    --bz-primary-accent: 10 106 98;
+    --bz-primary-container: 10 106 98;
+    --bz-primary-fixed: 137 245 231;
+    --bz-primary-fixed-dim: 107 216 203;
+    --bz-primary-hover: 9 91 85;
+    --bz-primary-light: 18 59 56;
+    --bz-secondary: 197 201 204;
+    --bz-secondary-container: 42 51 58;
+    --bz-secondary-fixed: 224 227 229;
+    --bz-secondary-fixed-dim: 196 199 201;
+    --bz-surface: 11 22 38;
+    --bz-surface-bright: 11 22 38;
+    --bz-surface-container: 22 38 61;
+    --bz-surface-container-high: 28 47 74;
+    --bz-surface-container-highest: 36 58 89;
+    --bz-surface-container-low: 15 28 46;
+    --bz-surface-container-lowest: 17 31 51;
+    --bz-surface-dim: 5 11 20;
+    --bz-surface-subtle: 15 28 46;
+    --bz-surface-tint: 10 106 98;
+    --bz-surface-variant: 29 48 74;
+    --bz-surface-muted: 18 33 54;
+    --bz-tertiary: 184 196 220;
+    --bz-tertiary-container: 58 69 88;
+    --bz-tertiary-fixed: 218 226 253;
+    --bz-tertiary-fixed-dim: 190 198 224;
+
+    --bz-primary-ink: 94 234 212;
+    --bz-danger-ink: 255 138 128;
+    --bz-ai-accent: 96 165 250;
+    --bz-success-bg: 12 47 40;
+    --bz-success-border: 20 83 65;
+    --bz-success-text: 167 243 208;
+    --bz-warning-bg: 69 49 12;
+    --bz-warning-border: 146 64 14;
+    --bz-warning-text: 253 230 138;
+    --bz-danger-bg: 74 22 20;
+    --bz-danger-border: 153 27 27;
+    --bz-danger-text: 254 202 202;
+  }
+
+  html.dark body,
+  html.dark body.bg-white {
+    background-color: rgb(var(--bz-app-bg));
+    color: rgb(var(--bz-on-surface));
+  }
+
+  /* Raw light utilities used in templates → dark equivalents. */
+  html.dark .bg-white { background-color: rgb(var(--bz-surface-container-lowest)); }
+  html.dark .focus\:bg-white:focus { background-color: rgb(var(--bz-surface-container-lowest)); }
+  html.dark .hover\:bg-white:hover { background-color: rgb(var(--bz-surface-container)); }
+  html.dark .bg-slate-50 { background-color: rgb(var(--bz-surface-subtle)); }
+  html.dark .bg-slate-50\/70 { background-color: rgb(var(--bz-surface-subtle) / 0.7); }
+  html.dark .bg-slate-100 { background-color: rgb(var(--bz-surface-container)); }
+  html.dark .bg-slate-300 { background-color: rgb(var(--bz-surface-container-highest)); }
+  html.dark .hover\:bg-slate-50:hover { background-color: rgb(var(--bz-surface-subtle)); }
+  html.dark .hover\:bg-slate-50\/60:hover { background-color: rgb(var(--bz-surface-subtle) / 0.6); }
+  html.dark .hover\:bg-slate-100:hover { background-color: rgb(var(--bz-surface-container)); }
+  html.dark .hover\:bg-slate-100\/70:hover { background-color: rgb(var(--bz-surface-container) / 0.7); }
+
+  html.dark .border-slate-100 { border-color: rgb(var(--bz-outline-variant) / 0.45); }
+  html.dark .border-slate-200 { border-color: rgb(var(--bz-outline-variant) / 0.7); }
+  html.dark .border-slate-200\/80 { border-color: rgb(var(--bz-outline-variant) / 0.6); }
+  html.dark .border-slate-300 { border-color: rgb(var(--bz-outline-variant)); }
+  html.dark .hover\:border-slate-300:hover { border-color: rgb(var(--bz-outline)); }
+
+  html.dark .text-slate-400 { color: rgb(var(--bz-outline)); }
+  html.dark .text-slate-500 { color: rgb(var(--bz-on-surface-variant)); }
+  html.dark .text-slate-600 { color: rgb(var(--bz-on-surface-variant)); }
+  html.dark .text-slate-700 { color: rgb(var(--bz-on-surface)); }
+  html.dark .text-slate-800 { color: rgb(var(--bz-on-surface)); }
+  html.dark .text-slate-900 { color: rgb(241 245 249); }
+  html.dark .hover\:text-slate-700:hover { color: rgb(var(--bz-on-surface)); }
+  html.dark .placeholder\:text-slate-400::placeholder { color: rgb(var(--bz-outline)); }
+  html.dark .disabled\:text-slate-400:disabled { color: rgb(var(--bz-outline)); }
+
+  /* Coloured status badges (light tints / dark text). */
+  html.dark .bg-emerald-50 { background-color: rgb(var(--bz-success-bg)); }
+  html.dark .bg-emerald-100 { background-color: rgb(6 78 59); }
+  html.dark .border-emerald-100 { border-color: rgb(var(--bz-success-border)); }
+  html.dark .border-emerald-300 { border-color: rgb(52 211 153); }
+  html.dark .text-emerald-600 { color: rgb(52 211 153); }
+  html.dark .text-emerald-700,
+  html.dark .text-emerald-800 { color: rgb(var(--bz-success-text)); }
+  html.dark .text-rose-500 { color: rgb(var(--bz-danger-ink)); }
+  html.dark .hover\:text-rose-700:hover { color: rgb(255 180 171); }
+  html.dark .bg-amber-50,
+  html.dark .bg-amber-50\/30 { background-color: rgb(var(--bz-warning-bg)); }
+  html.dark .bg-amber-100 { background-color: rgb(69 49 12); }
+  html.dark .border-amber-200\/80,
+  html.dark .border-amber-300 { border-color: rgb(146 64 14 / 0.85); }
+  html.dark .text-amber-700,
+  html.dark .text-amber-700\/90,
+  html.dark .text-amber-800 { color: rgb(var(--bz-warning-text)); }
+  html.dark .text-red-600 { color: rgb(var(--bz-danger-ink)); }
+  html.dark .hover\:text-red-500:hover { color: rgb(255 180 171); }
+  html.dark .border-red-300 { border-color: rgb(var(--bz-danger-border)); }
+
+  /* Brand / danger text utilities get a brighter ink on dark surfaces;
+     solid bg-primary / bg-alert-red / bg-error stay deep enough for white text. */
+  html.dark .text-primary,
+  html.dark .hover\:text-primary:hover,
+  html.dark .group:hover .group-hover\:text-primary,
+  html.dark .selection\:text-primary::selection,
+  html.dark .text-primary-accent,
+  html.dark .text-primary-container { color: rgb(var(--bz-primary-ink)); }
+  html.dark .text-primary\/40 { color: rgb(var(--bz-primary-ink) / 0.4); }
+  html.dark .text-error,
+  html.dark .hover\:text-error:hover,
+  html.dark .text-alert-red,
+  html.dark .hover\:text-alert-red:hover { color: rgb(var(--bz-danger-ink)); }
+
+  /* Backdrops that used navy-text with alpha must stay dark in dark mode. */
+  html.dark .bg-navy-text\/30,
+  html.dark .bg-navy-text\/40,
+  html.dark .bg-navy-text\/50,
+  html.dark .bg-darkNavy\/20 { background-color: rgb(2 6 23 / 0.62); }
+
+  /* Product photo wells stay light so product images remain true-to-colour. */
+  html.dark .catalog-product-media {
+    background-color: #ffffff !important;
+    border-color: #e2e8f0 !important;
+  }
+  html.dark .catalog-product-media .bg-white { background-color: #ffffff; }
+  html.dark .catalog-product-media .border-slate-200 { border-color: #e2e8f0; }
+  html.dark .catalog-product-media .text-primary { color: #00685f; }
+  html.dark .bz-list-media {
+    background-color: #f8fafc !important;
+    border-color: #f1f5f9 !important;
+  }
+
+  /* Store: home brand marquee arrows. */
+  html.dark .brand-marquee-nav {
+    background: rgb(var(--bz-surface-container-lowest));
+    border-color: rgb(var(--bz-outline-variant));
+    color: rgb(var(--bz-primary-ink));
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+  }
+  html.dark .brand-marquee-nav:hover { background: rgb(var(--bz-surface-container)); }
+
+  /* Store: catalog mobile column toggle. */
+  html.dark .mobile-cols-btn {
+    background: rgb(var(--bz-surface-container-lowest));
+    border-color: rgb(var(--bz-outline-variant));
+    color: rgb(var(--bz-on-surface));
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  }
+  html.dark .mobile-cols-btn[aria-pressed="true"] {
+    background: rgb(var(--bz-primary));
+    border-color: rgb(var(--bz-primary));
+    color: #ffffff;
+  }
+  @media (min-width: 640px) and (max-width: 767px) {
+    html.dark .catalog-list-card > div:last-child { border-top-color: rgb(var(--bz-outline-variant) / 0.5); }
+  }
+
+  /* Store: item detail custom rules. */
+  html.dark .product-buy-card {
+    background: rgb(var(--bz-surface-container-lowest));
+    border-color: rgb(var(--bz-outline-variant));
+    box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.35);
+  }
+  html.dark .product-similar {
+    background: rgb(var(--bz-surface));
+    border-color: rgb(var(--bz-outline-variant));
+  }
+  html.dark .product-price { color: rgb(var(--bz-primary-ink)); }
+  html.dark .product-old-price { color: rgb(var(--bz-outline)); }
+  html.dark .product-discount { background: rgb(var(--bz-danger-bg)); color: rgb(var(--bz-danger-text)); }
+  html.dark .product-chip { background: rgb(var(--bz-primary-light)); color: rgb(var(--bz-primary-ink)); }
+  html.dark .product-chip--brand { background: rgb(var(--bz-surface-container)); color: rgb(var(--bz-on-surface-variant)); }
+  html.dark .product-trust-row { border-top-color: rgb(var(--bz-outline-variant)); }
+  html.dark .product-trust-item { color: rgb(var(--bz-on-surface-variant)); }
+  html.dark .product-trust-item .material-symbols-outlined { color: rgb(var(--bz-primary-ink)); }
+  html.dark .product-zoom-wrap:focus-visible,
+  html.dark .product-lightbox-close:focus-visible { outline-color: rgb(var(--bz-primary-ink)); }
+  html.dark .product-lightbox-close { background: rgb(var(--bz-primary)); }
+  html.dark .product-lightbox-close:hover { background: rgb(var(--bz-primary-hover)); }
+
+  /* Store: cart custom rules. */
+  html.dark .cart-item-error {
+    border-color: rgb(248 113 113) !important;
+    background: rgb(74 22 20) !important;
+    box-shadow: 0 0 0 2px rgb(248 113 113 / 0.35);
+  }
+  html.dark .cart-item-price-changed {
+    border-color: rgb(251 191 36) !important;
+    box-shadow: 0 0 0 2px rgb(251 191 36 / 0.28);
+  }
+  html.dark .cart-item-error:focus-visible,
+  html.dark .cart-item-price-changed:focus-visible { outline-color: rgb(var(--bz-primary-ink)); }
+  html.dark .bz-notice-warning { color: rgb(var(--bz-warning-text)) !important; }
+  html.dark #cart-items-search {
+    background: rgb(var(--bz-surface-container-lowest));
+    border-color: rgb(var(--bz-outline-variant));
+    color: rgb(var(--bz-on-surface));
+  }
+  html.dark #cart-items-search:focus-visible { outline-color: rgb(var(--bz-primary-ink)); }
+  html.dark .cart-page-status,
+  html.dark .cart-search-empty { color: rgb(var(--bz-on-surface-variant)); }
+  html.dark .cart-pager-btn {
+    background: rgb(var(--bz-surface-container-lowest));
+    border-color: rgb(var(--bz-outline-variant));
+  }
+  html.dark .cart-pager-btn:hover:not(:disabled) { background: rgb(var(--bz-surface-container)); }
+
+  /* Shared store toasts. */
+  html.dark .bz-toast {
+    background: rgb(var(--bz-surface-container-lowest));
+    color: rgb(var(--bz-on-surface));
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  }
+  html.dark .bz-toast--success {
+    background: rgb(var(--bz-success-bg));
+    border-color: rgb(var(--bz-success-border));
+    color: rgb(var(--bz-success-text));
+  }
+  html.dark .bz-toast--info {
+    background: rgb(var(--bz-surface-container-lowest));
+    border-color: rgb(var(--bz-outline-variant));
+    color: rgb(var(--bz-on-surface));
+  }
+  html.dark .bz-toast--warning {
+    background: rgb(var(--bz-warning-bg));
+    border-color: rgb(var(--bz-warning-border));
+    color: rgb(var(--bz-warning-text));
+  }
+  html.dark .bz-toast--error {
+    background: rgb(var(--bz-danger-bg));
+    border-color: rgb(var(--bz-danger-border));
+    color: rgb(var(--bz-danger-text));
+  }
+  html.dark .bz-toast__close:focus-visible { background: rgb(255 255 255 / 0.1); }
+
+  /* Shared scan buttons. */
+  html.dark .bz-scan-btn,
+  html.dark .bz-scan-chip {
+    border-color: rgb(var(--bz-primary-ink) / 0.25);
+    background: rgb(var(--bz-primary-ink) / 0.12);
+    color: rgb(var(--bz-primary-ink));
+  }
+  html.dark .bz-scan-btn:hover,
+  html.dark .bz-scan-chip:hover {
+    background: rgb(var(--bz-primary-ink) / 0.2);
+    box-shadow: 0 1px 5px rgba(0, 0, 0, 0.35);
+  }
+  html.dark .bz-scan-btn:focus-visible,
+  html.dark .bz-scan-chip:focus-visible { outline-color: rgb(var(--bz-primary-ink)); }
+
+  /* Store login tabs. */
+  html.dark .tab-active { border-bottom-color: rgb(var(--bz-primary-ink)); color: rgb(var(--bz-primary-ink)); }
+  html.dark .tab-inactive { color: rgb(var(--bz-on-surface-variant)); }
+
+  /* Staff: scrollbars + sticky / resizable table columns. */
+  html.dark ::-webkit-scrollbar-track { background: rgb(var(--bz-surface-container-low)); }
+  html.dark ::-webkit-scrollbar-thumb { background: rgb(var(--bz-outline-variant)); }
+  html.dark ::-webkit-scrollbar-thumb:hover { background: rgb(var(--bz-primary-ink)); }
+  html.dark .custom-scrollbar::-webkit-scrollbar-thumb { background-color: rgb(var(--bz-outline-variant)); }
+  html.dark .sticky-col-right { background-color: rgb(var(--bz-surface-container-lowest)); }
+  html.dark thead .sticky-col-right { background-color: rgb(var(--bz-surface-subtle)); }
+  html.dark .sticky-shadow {
+    border-left-color: rgb(var(--bz-outline-variant));
+    box-shadow: -4px 0 6px -2px rgba(0, 0, 0, 0.25);
+  }
+  html.dark .col-resizer::after,
+  html.dark .resizer::after { background-color: rgb(var(--bz-outline-variant)); }
+  html.dark .col-resizer:hover::after,
+  html.dark .col-resizer.resizing::after,
+  html.dark .resizer:hover::after,
+  html.dark .resizer.resizing::after { background-color: rgb(var(--bz-primary-ink)); }
+  html.dark .resizable-th {
+    background-color: rgb(var(--bz-surface-subtle));
+    border-bottom-color: rgb(var(--bz-outline-variant));
+  }
+  html.dark .resizable-table th.col-order,
+  html.dark .resizable-table td.col-order { background-color: rgb(var(--bz-surface-container-lowest)); }
+  html.dark .resizable-table thead th.col-order { background-color: rgb(var(--bz-surface-subtle)); }
+  html.dark .resizable-table tbody tr:hover td.col-order { background-color: rgb(var(--bz-surface-container-low)); }
+  html.dark #stock-management-table thead th.col-name,
+  html.dark #stock-management-table tbody td.col-name { background-color: rgb(var(--bz-surface-container-lowest)); }
+  html.dark #items-management-table thead th.col-name { background-color: rgb(var(--bz-surface-subtle)); }
+  html.dark #items-management-table tbody td.col-name { background-color: rgb(var(--bz-surface-container-lowest)); }
+
+  /* Staff: BIO-Ai chat/settings custom blue theme. */
+  html.dark .assistant-title,
+  html.dark .settings-title { color: rgb(var(--bz-on-surface)); }
+  html.dark .assistant-sub,
+  html.dark .settings-sub,
+  html.dark .chat-progress,
+  html.dark .chat-note,
+  html.dark .hint,
+  html.dark .field span { color: rgb(var(--bz-on-surface-variant)); }
+  html.dark .chat-card,
+  html.dark .card {
+    background: rgb(var(--bz-surface-container-lowest));
+    border-color: rgb(var(--bz-outline-variant));
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  }
+  html.dark .msg-bot {
+    background: rgb(var(--bz-surface-container));
+    border-color: rgb(var(--bz-outline-variant));
+    color: rgb(var(--bz-on-surface));
+  }
+  html.dark .msg-user { background: #2563eb; color: #ffffff; }
+  html.dark .chat-progress {
+    background: rgb(var(--bz-surface-container-low));
+    border-top-color: rgb(var(--bz-outline-variant));
+  }
+  html.dark .chat-composer { border-top-color: rgb(var(--bz-outline-variant)); }
+  html.dark .icon-btn {
+    background: rgb(var(--bz-surface-container-lowest));
+    border-color: rgb(var(--bz-outline-variant));
+    color: rgb(var(--bz-on-surface-variant));
+  }
+  html.dark .icon-btn:hover { color: rgb(var(--bz-ai-accent)); background: rgb(var(--bz-surface-container)); }
+  html.dark .chat-input,
+  html.dark .field select,
+  html.dark .field input {
+    background: rgb(var(--bz-surface-container-lowest));
+    border-color: rgb(var(--bz-outline-variant));
+    color: rgb(var(--bz-on-surface));
+  }
+  html.dark .chat-input:focus,
+  html.dark .field input:focus,
+  html.dark .field select:focus {
+    border-color: rgb(var(--bz-ai-accent));
+    box-shadow: 0 0 0 2px rgb(var(--bz-ai-accent) / 0.25);
+  }
+  html.dark .send-btn,
+  html.dark .primary { background: #2563eb; color: #ffffff; }
+  html.dark .chat-error,
+  html.dark .status.err { color: rgb(var(--bz-danger-ink)); }
+  html.dark .status.ok { color: rgb(52 211 153); }
+  html.dark .settings-link,
+  html.dark .mode-btn,
+  html.dark .qty-mode-bar .mode-btn {
+    background: rgb(var(--bz-surface-container-lowest));
+    border-color: rgb(var(--bz-outline-variant));
+    color: rgb(var(--bz-on-surface-variant));
+  }
+  html.dark .settings-link:hover {
+    color: rgb(var(--bz-ai-accent));
+    border-color: rgb(var(--bz-ai-accent));
+    background: rgb(var(--bz-surface-container));
+  }
+  html.dark .mode-btn.active,
+  html.dark .qty-mode-bar .mode-btn.active { background: #2563eb; border-color: #2563eb; color: #ffffff; }
+  html.dark .qty-mode-bar .mode-btn.reset-mode.active { background: #b42318; border-color: #b42318; color: #ffffff; }
+  html.dark .cmp-panel { border-top-color: rgb(var(--bz-outline-variant)); }
+  html.dark .cmp-row { color: rgb(var(--bz-on-surface-variant)); }
+  html.dark .reset-warning {
+    background: rgb(var(--bz-danger-bg));
+    border-color: rgb(var(--bz-danger-border));
+    color: rgb(var(--bz-danger-text));
+  }
+  html.dark .confirm-panel { border-top-color: rgb(var(--bz-outline-variant)); background: rgb(var(--bz-danger-bg)); }
+  html.dark .confirm-panel label { color: rgb(var(--bz-danger-text)); }
+  html.dark #assistant-confirm-info { color: rgb(var(--bz-danger-text)) !important; }
+  html.dark #progress-bar { background: rgb(var(--bz-ai-accent)) !important; }
+  html.dark main.settings-main > a[href="/staff/assistant"] { color: rgb(var(--bz-ai-accent)) !important; }
+}

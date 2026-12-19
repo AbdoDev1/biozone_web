@@ -1,16 +1,18 @@
 <!DOCTYPE html><html dir="rtl" lang="ar">
 <head>
 <meta charset="utf-8">
+{% include "biozone_web/templates/includes/theme_init.html" %}
 <meta content="width=device-width, initial-scale=1.0" name="viewport">
 {% include "templates/includes/seo_meta.html" %}
 <link rel="icon" type="image/svg+xml" href="/assets/biozone_web/images/biozone-favicon.svg">
-<link rel="stylesheet" href="/assets/biozone_web/css/app.08922a12.css">
+<link rel="stylesheet" href="/assets/biozone_web/css/app.89bc8208.css">
 <link rel="stylesheet" href="/assets/biozone_web/css/fonts.css">
 <style>
   body { font-family: 'Tajawal', sans-serif; }
 </style>
 </head>
 <body class="bg-surface text-on-surface min-h-screen flex flex-col items-center justify-center">
+  <div style="position:fixed;top:16px;left:16px;z-index:20">{% include "biozone_web/templates/includes/theme_toggle.html" %}</div>
   <main class="w-full max-w-xl mx-auto px-6 py-12 text-center">
     <h1 class="text-2xl font-bold text-primary">Biozone</h1>
     <p class="text-sm text-on-surface-variant mb-10">اختر المدخل</p>
