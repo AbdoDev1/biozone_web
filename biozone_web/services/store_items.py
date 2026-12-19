@@ -25,7 +25,6 @@ from biozone_web.services.item_images import derived_url, medium_url_for, resolv
 from biozone_web.units import money2, resolve_items_display
 from biozone_web.utils import (
     get_customer_price_group,
-    get_default_warehouse,
     get_effective_item_prices,
 )
 
@@ -78,22 +77,3 @@ def enrich_store_items(items, customer_group=None):
         row["card2x"] = derived_url(row["image"], "card2x") if row["card"] else ""
         enriched.append(row)
     return enriched
-
-
-def get_item_actual_qty(item_code, warehouse=None):
-    """Return the item's actual Bin balance in the store warehouse.
-
-    Customer-facing ``in stock`` must reflect physical stock, never
-    ``projected_qty``. A missing Bin row means zero. The page layer decides
-    whether the item is stock-tracked and how to display the value; errors
-    from warehouse resolution are handled there so a bad stock setting
-    cannot break the storefront.
-    """
-    code = (item_code or "").strip() if isinstance(item_code, str) else ""
-    if not code:
-        return None
-    warehouse = warehouse or get_default_warehouse()
-    qty = frappe.db.get_value(
-        "Bin", {"item_code": code, "warehouse": warehouse}, "actual_qty"
-    )
-    return frappe.utils.flt(qty or 0)

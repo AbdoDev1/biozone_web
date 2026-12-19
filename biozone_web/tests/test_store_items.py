@@ -113,31 +113,6 @@ class TestPricingEnrichment(unittest.TestCase):
         self.assertEqual(out[0]["base_price"], 75.56)
 
 
-class TestActualStock(unittest.TestCase):
-    def test_reads_actual_qty_from_store_warehouse(self):
-        with (
-            patch.object(store_items, "get_default_warehouse", return_value="Stores - BIO"),
-            patch("frappe.db.get_value", return_value=51) as get_value,
-        ):
-            qty = store_items.get_item_actual_qty("BZ-T1")
-        self.assertEqual(qty, 51.0)
-        get_value.assert_called_once_with(
-            "Bin", {"item_code": "BZ-T1", "warehouse": "Stores - BIO"}, "actual_qty"
-        )
-
-    def test_missing_bin_row_is_zero(self):
-        with (
-            patch.object(store_items, "get_default_warehouse", return_value="Stores - BIO"),
-            patch("frappe.db.get_value", return_value=None),
-        ):
-            self.assertEqual(store_items.get_item_actual_qty("BZ-T1"), 0.0)
-
-    def test_empty_code_returns_none_without_lookup(self):
-        with patch("frappe.db.get_value") as get_value:
-            self.assertIsNone(store_items.get_item_actual_qty(""))
-        get_value.assert_not_called()
-
-
 def run():
     suite = unittest.TestLoader().loadTestsFromName(__name__)
     return unittest.TextTestRunner(verbosity=2).run(suite)

@@ -199,10 +199,6 @@
   .product-price { font-size: 36px; line-height: 1.1; font-weight: 800; color: #00685f; letter-spacing: -0.02em; }
   .product-old-price { color: #94a3b8; text-decoration: line-through; font-size: 15px; font-weight: 600; }
   .product-discount { display: inline-flex; padding: 5px 10px; border-radius: 999px; background: #ffdad6; color: #93000a; font-size: 13px; font-weight: 800; }
-  .product-stock { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 14px; font-weight: 700; color: #00685f; }
-  .product-stock-dot { width: 8px; height: 8px; border-radius: 999px; background: #10b981; }
-  .product-stock--out { color: #ba1a1a; }
-  .product-stock--out .product-stock-dot { background: #ba1a1a; }
   .product-trust-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 18px; padding-top: 16px; border-top: 1px solid #e2e8f0; }
   .product-trust-item { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; color: #3d4947; font-size: 11px; font-weight: 700; }
   .product-trust-item .material-symbols-outlined { font-size: 18px; color: #00685f; }
@@ -279,12 +275,6 @@
         </div>
         {% else %}
         <span class="text-base text-outline">السعر غير متاح</span>
-        {% endif %}
-        {% if item.is_stock_item and item.actual_qty is not none %}
-        <div class="product-stock {% if item.actual_qty <= 0 %}product-stock--out{% endif %}">
-          <span class="product-stock-dot" aria-hidden="true"></span>
-          <span dir="ltr">{% if item.actual_qty > 0 %}in stock {{ item.actual_qty|int }}{% else %}out of stock{% endif %}</span>
-        </div>
         {% endif %}
         <!-- Cart control: width-filling button inside the purchase card (hooks unchanged). -->
         <div class="mt-5">
